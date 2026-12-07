@@ -26,28 +26,28 @@ afterEach(() => {
   }
 });
 
-test("Valores por defecto: 1000 peticiones por minuto y 20 intentos fallidos cada 15 minutos", () => {
+test("Valores por defecto: 1000 peticiones por minuto y 5 intentos fallidos cada 15 minutos (RF-1.3)", () => {
   const general = opcionesLimiteGeneral();
   const login = opcionesLimiteLogin();
   expect(general.limit).toBe(1000);
   expect(general.windowMs).toBe(60 * 1000);
-  expect(login.limit).toBe(20);
+  expect(login.limit).toBe(5);
   expect(login.windowMs).toBe(15 * 60 * 1000);
   expect(login.skipSuccessfulRequests).toBe(true);
 });
 
 test("Los límites se pueden cambiar con variables de entorno", () => {
   process.env.LIMITE_PETICIONES_POR_MINUTO = "5000";
-  process.env.LIMITE_LOGIN_FALLIDOS = "5";
+  process.env.LIMITE_LOGIN_FALLIDOS = "8";
   expect(opcionesLimiteGeneral().limit).toBe(5000);
-  expect(opcionesLimiteLogin().limit).toBe(5);
+  expect(opcionesLimiteLogin().limit).toBe(8);
 });
 
 test("Un valor inválido en la variable de entorno usa el valor por defecto", () => {
   process.env.LIMITE_PETICIONES_POR_MINUTO = "mucho";
   process.env.LIMITE_LOGIN_FALLIDOS = "-3";
   expect(opcionesLimiteGeneral().limit).toBe(1000);
-  expect(opcionesLimiteLogin().limit).toBe(20);
+  expect(opcionesLimiteLogin().limit).toBe(5);
 });
 
 test("El límite de inicio de sesión cuenta por IP y nombre de usuario", () => {
