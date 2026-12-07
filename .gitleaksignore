@@ -1,5 +1,6 @@
 # Falsos positivos revisados de Gitleaks.
-# sonar.projectKey (St3m4n_atlas-calidad) es el identificador público del proyecto en
+# sonar.projectKey (St3m4n_atlas-calidad y St3m4n_atlas-calidad-et) es el identificador público del proyecto en
 # SonarQube Cloud, no un secreto. La regla generic-api-key lo marca por la palabra "key".
 d8330c3ec712986baeac172382a1876f9d7dc6a5:sonar-project.properties:generic-api-key:5
 sonar-project.properties:generic-api-key:5
+7611fa12171dd4ab5a7803bcd36782b5ade34b60:sonar-project.properties:generic-api-key:5
