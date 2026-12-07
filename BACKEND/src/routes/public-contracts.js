@@ -132,6 +132,16 @@ router.post("/:token/file/:fileId", limiteEnlace, async (req, res) => {
 
     const buffer = doc.rows[0].document;
     const nombreArchivo = doc.rows[0].nombre_archivo || "contrato.pdf";
+    // RF-6.1 (DEF-ET-04): también se audita la descarga desde un enlace compartido.
+    // Quien descarga no es un usuario de Atlas, por eso se registra como visitante
+    // junto con la IP desde donde se hizo la descarga.
+    await pool.query(
+      "INSERT INTO auditoria (usuario_id, accion) VALUES ($1, $2)",
+      [
+        "visitante-enlace",
+        `DOCUMENTOS_DESCARGAR_ENLACE: descargó el documento "${nombreArchivo}" del contrato ID ${contrato.id} desde el enlace compartido (IP ${req.ip})`,
+      ]
+    );
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `inline; filename="${nombreArchivo}"`);
     res.send(buffer);

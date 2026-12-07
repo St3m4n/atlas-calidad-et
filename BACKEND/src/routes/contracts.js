@@ -376,43 +376,54 @@ router.get("/:id/files", requireAuth, contratoDeMiEmpresa, async (req, res) => {
   }
 });
 
+// Entrega un documento del contrato y deja la descarga en la auditoría.
+// RF-6.1 (DEF-ET-04): la descarga de documentos es una acción crítica. La usan
+// la descarga por número de archivo y la ruta antigua (último archivo).
+function descargarDocumento(consulta, parametros) {
+  return async (req, res) => {
+    try {
+      const doc = await pool.query(consulta, parametros(req));
+      if (doc.rows.length === 0)
+        return res.status(404).json({ error: "Documento no encontrado" });
+      const buffer = doc.rows[0].document;
+      const nombreArchivo = doc.rows[0].nombre_archivo || "contrato.pdf";
+      await pool.query(
+        "INSERT INTO auditoria (usuario_id, accion) VALUES ($1, $2)",
+        [
+          req.authUser.nombreUsuario,
+          `DOCUMENTOS_DESCARGAR: descargó el documento "${nombreArchivo}" del contrato ID ${req.params.id}`,
+        ]
+      );
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("Content-Disposition", `inline; filename="${nombreArchivo}"`);
+      res.send(buffer);
+    } catch (err) {
+      return responderError(res, err, "Error al obtener archivo");
+    }
+  };
+}
+
 // Endpoint para descargar un archivo específico
-router.get("/:id/file/:fileId", requireAuth, contratoDeMiEmpresa, async (req, res) => {
-  try {
-    const doc = await pool.query(
-      "SELECT document, nombre_archivo FROM documentos_contrato WHERE id=$1 AND contract_id=$2",
-      [req.params.fileId, req.params.id]
-    );
-    if (doc.rows.length === 0)
-      return res.status(404).json({ error: "Documento no encontrado" });
-    const buffer = doc.rows[0].document;
-    const nombreArchivo = doc.rows[0].nombre_archivo || "contrato.pdf";
-    res.setHeader("Content-Type", "application/pdf");
-    res.setHeader("Content-Disposition", `inline; filename="${nombreArchivo}"`);
-    res.send(buffer);
-  } catch (err) {
-    return responderError(res, err, "Error al obtener archivo");
-  }
-});
+router.get(
+  "/:id/file/:fileId",
+  requireAuth,
+  contratoDeMiEmpresa,
+  descargarDocumento(
+    "SELECT document, nombre_archivo FROM documentos_contrato WHERE id=$1 AND contract_id=$2",
+    (req) => [req.params.fileId, req.params.id]
+  )
+);
 
 // Endpoint legacy para compatibilidad (devuelve el último archivo)
-router.get("/:id/file", requireAuth, contratoDeMiEmpresa, async (req, res) => {
-  try {
-    const doc = await pool.query(
-      "SELECT document, nombre_archivo FROM documentos_contrato WHERE contract_id=$1 ORDER BY id DESC LIMIT 1",
-      [req.params.id]
-    );
-    if (doc.rows.length === 0)
-      return res.status(404).json({ error: "Documento no encontrado" });
-    const buffer = doc.rows[0].document;
-    const nombreArchivo = doc.rows[0].nombre_archivo || "contrato.pdf";
-    res.setHeader("Content-Type", "application/pdf");
-    res.setHeader("Content-Disposition", `inline; filename="${nombreArchivo}"`);
-    res.send(buffer);
-  } catch (err) {
-    return responderError(res, err, "Error al obtener archivo");
-  }
-});
+router.get(
+  "/:id/file",
+  requireAuth,
+  contratoDeMiEmpresa,
+  descargarDocumento(
+    "SELECT document, nombre_archivo FROM documentos_contrato WHERE contract_id=$1 ORDER BY id DESC LIMIT 1",
+    (req) => [req.params.id]
+  )
+);
 
 // Endpoint para eliminar un archivo específico
 router.delete("/:id/file/:fileId", requireAuth, async (req, res) => {
