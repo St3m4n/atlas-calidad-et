@@ -5,6 +5,7 @@ import { useNavigate, Link } from "react-router-dom";
 import { toast } from "sonner";
 import bgRegistro from "../../assets/bg-registro.jpg";
 import { registerUserSchema, registerEmpresaSchema } from "../../validations/auth";
+import { REGLA_CONTRASENA } from "../../validations/contrasena";
 import { Autocomplete, TextField } from "@mui/material";
 import { Comunas, regionesDeChile, comunaARegion } from "../../lib/utils";
 
@@ -168,8 +169,12 @@ export default function Register() {
                     name="contrasena_hash"
                     type="password"
                     data-testid="input-registro-password"
+                    aria-describedby="regla-contrasena"
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent hover:border-secondary transition-colors"
                   />
+                  <p id="regla-contrasena" className="text-gray-600 text-sm mt-1">
+                    {REGLA_CONTRASENA}
+                  </p>
                   <ErrorMessage
                     name="contrasena_hash"
                     component="div"
