@@ -13,6 +13,7 @@ services:
       - postgres_data:/var/lib/postgresql/data
       - ./BACKEND/sql/dump-atlas.sql:/tmp/dump-atlas.sql:ro
       - ./BACKEND/sql/migracion-bcrypt.sql:/tmp/migracion-bcrypt.sql:ro
+      - ./BACKEND/sql/migraciones:/tmp/migraciones:ro
       - ./BACKEND/sql/init-db.sh:/docker-entrypoint-initdb.d/init-db.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-atlas}"]

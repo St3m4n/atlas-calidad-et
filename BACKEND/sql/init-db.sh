@@ -31,6 +31,14 @@ psql -v ON_ERROR_STOP=0 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" < "$
 echo "Aplicando migracion-bcrypt.sql..."
 psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" -f /tmp/migracion-bcrypt.sql
 
+# Migraciones posteriores al dump (BACKEND/sql/migraciones), en orden alfabético
+if [ -d /tmp/migraciones ]; then
+  for migracion in $(ls /tmp/migraciones/*.sql 2>/dev/null | sort); do
+    echo "Aplicando migración $(basename "$migracion")..."
+    psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" -f "$migracion"
+  done
+fi
+
 # Verificar que las tablas se crearon
 echo "Verificando tablas creadas..."
 TABLE_COUNT=$(psql -t -A --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" -c "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public';")
