@@ -4,7 +4,12 @@ const theme = createTheme({
   palette: {
     primary: { main: "#1B7576" }, // Verde azulado
     secondary: { main: "#4BBC7F" }, // Verde claro
-    background: { default:"#fffff", paper: "#ffffff" }, // slate-50
+    // DEF-ET-01: los tonos info y warning de MUI con texto blanco no llegan al
+    // contraste 4,5:1 de WCAG 2.1 AA (info #0288d1 = 3,85:1; warning #ed6c02 = 3,1:1).
+    // Se usan sus variantes oscuras, que cumplen con holgura.
+    info: { main: "#01579B" }, // 7,4:1 con texto blanco
+    warning: { main: "#B45309", contrastText: "#ffffff" }, // 5,0:1 con texto blanco
+    background: { default: "#ffffff", paper: "#ffffff" },
   },
   typography: {
     fontFamily: "Poppins, system-ui, Avenir, Helvetica, Arial, sans-serif",
