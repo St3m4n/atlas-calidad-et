@@ -387,6 +387,14 @@ router.get("/:id/file/:fileId", requireAuth, contratoDeMiEmpresa, async (req, re
       return res.status(404).json({ error: "Documento no encontrado" });
     const buffer = doc.rows[0].document;
     const nombreArchivo = doc.rows[0].nombre_archivo || "contrato.pdf";
+    // RF-6.1 (DEF-ET-04): la descarga de documentos es una acción crítica y se audita
+    await pool.query(
+      "INSERT INTO auditoria (usuario_id, accion) VALUES ($1, $2)",
+      [
+        req.authUser.nombreUsuario,
+        `DOCUMENTOS_DESCARGAR: descargó el documento "${nombreArchivo}" del contrato ID ${req.params.id}`,
+      ]
+    );
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `inline; filename="${nombreArchivo}"`);
     res.send(buffer);
@@ -406,6 +414,14 @@ router.get("/:id/file", requireAuth, contratoDeMiEmpresa, async (req, res) => {
       return res.status(404).json({ error: "Documento no encontrado" });
     const buffer = doc.rows[0].document;
     const nombreArchivo = doc.rows[0].nombre_archivo || "contrato.pdf";
+    // RF-6.1 (DEF-ET-04): la descarga de documentos es una acción crítica y se audita
+    await pool.query(
+      "INSERT INTO auditoria (usuario_id, accion) VALUES ($1, $2)",
+      [
+        req.authUser.nombreUsuario,
+        `DOCUMENTOS_DESCARGAR: descargó el documento "${nombreArchivo}" del contrato ID ${req.params.id}`,
+      ]
+    );
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `inline; filename="${nombreArchivo}"`);
     res.send(buffer);
