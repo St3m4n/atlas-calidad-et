@@ -18,7 +18,7 @@ async function iniciarSesion(usuario, clave) {
 // Devuelve { usuarioId, empresaId, token } para probar el aislamiento entre empresas.
 async function registrarOtraEmpresa(prefijo) {
   const usuario = `${prefijo}${Date.now()}`;
-  const clave = "ClaveEmpresaB1";
+  const clave = "ClaveEmpresaB1!";
   const registro = await request(app)
     .post("/empresas")
     .send({

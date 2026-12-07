@@ -1,4 +1,5 @@
 import * as yup from "yup";
+import { contrasenaSegura } from "./contrasena";
 
 export const loginSchema = yup.object().shape({
   nombre_usuario: yup
@@ -23,10 +24,7 @@ export const registerUserSchema = yup.object().shape({
     .required("El correo es requerido")
     .email("El correo debe tener un formato válido")
     .max(255, "El correo no puede exceder 255 caracteres"),
-  contrasena_hash: yup
-    .string()
-    .required("La contraseña es requerida")
-    .min(6, "La contraseña debe tener al menos 6 caracteres"),
+  contrasena_hash: contrasenaSegura(),
 });
 
 export const registerEmpresaSchema = yup.object().shape({

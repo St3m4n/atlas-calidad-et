@@ -1,4 +1,5 @@
 const yup = require("yup");
+const { contrasenaSegura } = require("./contrasena");
 
 const createEmpresaSchema = yup.object().shape({
   nombre: yup
@@ -28,10 +29,8 @@ const createEmpresaConUsuarioSchema = yup.object().shape({
       .required("El nombre de usuario es requerido")
       .min(3, "El nombre de usuario debe tener al menos 3 caracteres")
       .max(50, "El nombre de usuario no puede exceder 50 caracteres"),
-    contrasena_hash: yup
-      .string()
-      .required("La contraseña es requerida")
-      .min(6, "La contraseña debe tener al menos 6 caracteres"),
+    contrasena_hash: contrasenaSegura()
+      .required("La contraseña es requerida"),
     correo: yup
       .string()
       .required("El correo del usuario es requerido")

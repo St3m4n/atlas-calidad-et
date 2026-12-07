@@ -27,13 +27,14 @@ function opcionesLimiteGeneral() {
   };
 }
 
-// Inicio de sesión: 20 intentos fallidos cada 15 minutos por IP y nombre de usuario
-// (80 por hora, bajo el máximo de 100 por hora que indica OWASP ASVS V2.2.1).
+// Inicio de sesión (RF-1.3 del ERS v2.0, DEF-ET-02): bloqueo temporal de 15 minutos
+// tras 5 intentos fallidos por IP y nombre de usuario. Antes eran 20, valor tomado de
+// OWASP ASVS V2.2.1 (máximo 100 por hora), pero el ERS v2.0 fija 5 intentos.
 // Los inicios de sesión correctos no se cuentan.
 function opcionesLimiteLogin() {
   return {
     windowMs: QUINCE_MINUTOS,
-    limit: leerEntero("LIMITE_LOGIN_FALLIDOS", 20),
+    limit: leerEntero("LIMITE_LOGIN_FALLIDOS", 5),
     skipSuccessfulRequests: true,
     standardHeaders: "draft-8",
     legacyHeaders: false,

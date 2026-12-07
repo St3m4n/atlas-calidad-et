@@ -42,7 +42,7 @@ describe("R-03 / NFR-SEG-2 Contraseñas con hash bcrypt", () => {
     const sufijo = Date.now();
     const datos = {
       nombre_usuario: `prueba${sufijo}`,
-      contrasena_hash: "ClaveSegura123",
+      contrasena_hash: "ClaveSegura123!",
       correo: `prueba${sufijo}@prueba.cl`,
       rol_id: 2,
     };
@@ -61,7 +61,7 @@ describe("R-03 / NFR-SEG-2 Contraseñas con hash bcrypt", () => {
     expect(usuarioCreado.contrasena_hash).not.toBe(datos.contrasena_hash);
     expect(usuarioCreado.contrasena_hash).toMatch(HASH_BCRYPT);
 
-    expect((await iniciarSesion(datos.nombre_usuario, "ClaveSegura123")).status).toBe(200);
+    expect((await iniciarSesion(datos.nombre_usuario, "ClaveSegura123!")).status).toBe(200);
   });
 
   test("Al cambiar la contraseña con PUT /usuarios/:id se guarda con hash", async () => {
@@ -71,7 +71,7 @@ describe("R-03 / NFR-SEG-2 Contraseñas con hash bcrypt", () => {
     const res = await request(app)
       .put(`/usuarios/${usuarioCreado.id}`)
       .set("Authorization", `Bearer ${token}`)
-      .send({ contrasena_hash: "OtraClave456" });
+      .send({ contrasena_hash: "OtraClave456#" });
     expect(res.status).toBe(200);
 
     const { rows } = await pool.query(
@@ -79,7 +79,7 @@ describe("R-03 / NFR-SEG-2 Contraseñas con hash bcrypt", () => {
       [usuarioCreado.id]
     );
     expect(rows[0].contrasena_hash).toMatch(HASH_BCRYPT);
-    expect((await iniciarSesion(rows[0].nombre_usuario, "OtraClave456")).status).toBe(200);
-    expect((await iniciarSesion(rows[0].nombre_usuario, "ClaveSegura123")).status).toBe(401);
+    expect((await iniciarSesion(rows[0].nombre_usuario, "OtraClave456#")).status).toBe(200);
+    expect((await iniciarSesion(rows[0].nombre_usuario, "ClaveSegura123!")).status).toBe(401);
   });
 });
