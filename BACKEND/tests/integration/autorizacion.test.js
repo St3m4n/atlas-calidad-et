@@ -153,7 +153,7 @@ describe("RB-5 Los usuarios autorizados conservan el acceso", () => {
     const res = await request(app)
       .post("/usuarios")
       .set(conToken(tokenAdmin))
-      .send({ nombre_usuario: `nuevo${sufijo}`, contrasena_hash: "ClaveNueva789", correo: `nuevo${sufijo}@prueba.cl` });
+      .send({ nombre_usuario: `nuevo${sufijo}`, contrasena_hash: "ClaveNueva789!", correo: `nuevo${sufijo}@prueba.cl` });
     if (res.body.id) await pool.query("DELETE FROM usuarios WHERE id = $1", [res.body.id]);
     expect(res.status).toBe(201);
   });

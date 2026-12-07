@@ -24,7 +24,7 @@ const token = firmarToken({
 });
 
 const CLAVE = { password: "clave-r04" };
-const USUARIO = { nombre_usuario: "usuario_r04", contrasena_hash: "clave-r04", correo: "usuario-r04@prueba.cl" };
+const USUARIO = { nombre_usuario: "usuario_r04", contrasena_hash: "Clave-R04-Segura", correo: "usuario-r04@prueba.cl" };
 const EMPRESA = { nombre: "Empresa R04", correo: "empresa-r04@prueba.cl" };
 const CONTRATO = { cliente_id: 1, titulo: "Contrato R04", fecha_inicio: "2026-01-01", fecha_fin: "2026-12-31" };
 

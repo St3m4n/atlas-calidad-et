@@ -23,6 +23,7 @@ import LockIcon from "@mui/icons-material/Lock";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import { useFormik } from "formik";
 import { updateUsuarioSchema, updatePasswordSchema } from "../../validations/users";
+import { REGLA_CONTRASENA } from "../../validations/contrasena";
 import { useAuth } from "../../hooks/useAuth";
 
 export default function UsuarioForm() {
@@ -287,7 +288,7 @@ export default function UsuarioForm() {
                 onChange={passwordFormik.handleChange}
                 onBlur={passwordFormik.handleBlur}
                 error={passwordFormik.touched.contrasena_hash && Boolean(passwordFormik.errors.contrasena_hash)}
-                helperText={passwordFormik.touched.contrasena_hash && passwordFormik.errors.contrasena_hash}
+                helperText={(passwordFormik.touched.contrasena_hash && passwordFormik.errors.contrasena_hash) || REGLA_CONTRASENA}
                 inputProps={{ "data-testid": "input-usuario-password" }}
                 sx={{ flex: 1, minWidth: 200 }}
                 variant="outlined"

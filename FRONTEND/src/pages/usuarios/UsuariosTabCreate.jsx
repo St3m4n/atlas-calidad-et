@@ -11,6 +11,7 @@ import {
 import PersonAddIcon from "@mui/icons-material/PersonAdd";
 import { api } from "../../lib/api";
 import { toast } from "sonner";
+import { errorContrasena, REGLA_CONTRASENA } from "../../validations/contrasena";
 
 export default function UsuariosTabCreate({ onSuccess, onLoad }) {
   const [form, setForm] = useState({
@@ -19,11 +20,19 @@ export default function UsuariosTabCreate({ onSuccess, onLoad }) {
     contrasena_hash: "",
     rol_id: 1, // Valor por defecto: administrador
   });
+  // NFR-USAB-4 / DEF-ET-03: el error de la contraseña se muestra en el campo
+  const [contrasenaTocada, setContrasenaTocada] = useState(false);
+  const mensajeContrasena = errorContrasena(form.contrasena_hash);
 
   const onCreate = async () => {
+    if (mensajeContrasena) {
+      setContrasenaTocada(true);
+      return;
+    }
     await api.post("/empresa-usuarios", form);
     toast.success("Usuario creado");
     setForm({ nombre_usuario: "", correo: "", contrasena_hash: "", rol_id: 1 });
+    setContrasenaTocada(false);
     onLoad();
     onSuccess(); // Cambiar a la pestaña de listar después de crear
   };
@@ -71,6 +80,9 @@ export default function UsuariosTabCreate({ onSuccess, onLoad }) {
             onChange={(e) =>
               setForm((f) => ({ ...f, contrasena_hash: e.target.value }))
             }
+            onBlur={() => setContrasenaTocada(true)}
+            error={contrasenaTocada && Boolean(mensajeContrasena)}
+            helperText={(contrasenaTocada && mensajeContrasena) || REGLA_CONTRASENA}
             sx={{ flex: 1, minWidth: 200 }}
             variant="outlined"
             fullWidth
