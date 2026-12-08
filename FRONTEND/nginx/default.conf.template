@@ -1,0 +1,94 @@
+# nginx de Atlas (atlas-frontend-et). Plantilla: al encender el contenedor la
+# imagen oficial reemplaza ${PUERTO_HTTPS_PUBLICO} y ${API_UPSTREAM} con las
+# variables de entorno y deja el resultado en /etc/nginx/conf.d/default.conf.
+# Las variables propias de nginx ($host, $uri...) no se tocan.
+#
+# NFR-SEG-1 (TLS obligatorio): todo lo que llega desde fuera del contenedor va
+# cifrado. El sitio y la API se sirven por el mismo puerto HTTPS:
+#   https://localhost:<PORT_FRONTEND>/      -> sitio React (archivos estáticos)
+#   https://localhost:<PORT_FRONTEND>/api/  -> API (proxy inverso a atlas-backend-et:4000)
+# La API ya no se publica en claro al equipo anfitrión.
+#
+# nginx corre sin privilegios (usuario nginx, SonarQube docker:S6471), por eso
+# escucha en puertos mayores a 1024 dentro del contenedor (8080 y 8443).
+
+# HTTP solo redirige a HTTPS (308 conserva el método y el cuerpo de la petición)
+server {
+    listen 8080;
+    server_name _;
+    server_tokens off;
+
+    return 308 https://$host:${PUERTO_HTTPS_PUBLICO}$request_uri;
+}
+
+server {
+    listen 8443 ssl;
+    http2 on;
+    server_name localhost;
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # Oculta la versión de nginx en la cabecera Server y en las páginas de error
+    server_tokens off;
+    # Redirecciones relativas: dentro del contenedor el puerto es 8443, pero el
+    # navegador usa el puerto publicado (PORT_FRONTEND)
+    absolute_redirect off;
+
+    # Certificado generado por el servicio atlas-certificados (autofirmado).
+    # En producción se reemplaza por uno emitido por una autoridad (Let's Encrypt).
+    ssl_certificate     /etc/nginx/certs/web/atlas.crt;
+    ssl_certificate_key /etc/nginx/certs/web/atlas.key;
+
+    # Solo TLS 1.2 y 1.3 con cifrados modernos (perfil "intermediate" de Mozilla)
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305;
+    ssl_prefer_server_ciphers off;
+    ssl_session_timeout 1d;
+    ssl_session_cache shared:AtlasTLS:10m;
+    ssl_session_tickets off;
+
+    # Los contratos admiten varios PDF de hasta 10 MB cada uno (routes/contracts.js)
+    client_max_body_size 60m;
+
+    gzip on;
+    gzip_vary on;
+    gzip_min_length 1024;
+    gzip_types text/plain text/css text/xml text/javascript application/x-javascript application/xml+rss application/json application/javascript;
+
+    # --- API detrás del proxy inverso ---
+    # /api/clientes -> http://atlas-backend-et:4000/clientes (dentro de la red de Docker).
+    # La API pone sus propias cabeceras de seguridad (helmet), por eso aquí no
+    # se agregan las del sitio.
+    location /api/ {
+        proxy_pass http://${API_UPSTREAM}/;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        # Se reemplaza (no se agrega) X-Forwarded-For: la API confía en un solo
+        # proxy y así toma la IP real del cliente para los límites de peticiones,
+        # sin que el cliente pueda falsificarla enviando su propia cabecera.
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host $host;
+        # Swagger redirige /docs a /docs/: se corrige a /api/docs/
+        proxy_redirect ~^/(.*)$ /api/$1;
+    }
+
+    # Atajo a la documentación de la API (Swagger UI)
+    location = /docs {
+        return 301 /api/docs/;
+    }
+
+    # --- Sitio React (SPA) ---
+    location / {
+        include /etc/nginx/snippets/cabeceras-seguridad.conf;
+        try_files $uri $uri/ /index.html;
+    }
+
+    # Archivos de Vite con huella en el nombre: se pueden guardar en caché un año
+    location /assets/ {
+        include /etc/nginx/snippets/cabeceras-seguridad.conf;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        try_files $uri =404;
+    }
+}
