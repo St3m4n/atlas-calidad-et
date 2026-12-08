@@ -12,12 +12,15 @@ import fondoWebp1600 from "../assets/bg-registro-1600.webp";
  *  - tiene width/height declarados para evitar saltos de diseño;
  *  - en móvil (< md) el contenedor está oculto y la imagen es lazy, por lo que
  *    el navegador ni siquiera la descarga (en móvil el formulario ocupa todo).
+ *  - usa z-0 (antes -z-10): con fondo en <html> (index.css) el fondo blanco del
+ *    <body> quedaba encima de una capa con z-index negativo y la imagen no se
+ *    veía. El panel del formulario (z-10) queda por encima.
  */
 export default function FondoAutenticacion() {
   return (
     <picture
       aria-hidden="true"
-      className="hidden md:block fixed inset-0 w-full h-full -z-10"
+      className="hidden md:block fixed inset-0 w-full h-full z-0"
     >
       <source
         type="image/avif"
