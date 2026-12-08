@@ -39,7 +39,9 @@ COPY nginx/cabeceras-seguridad.conf /etc/nginx/snippets/cabeceras-seguridad.conf
 
 # El certificado y su clave NO van en la imagen: los genera el servicio
 # atlas-certificados en un volumen que se monta en /etc/nginx/certs
-USER nginx
+# UID/GID numérico del usuario nginx (101) para que el host pueda resolverlo
+# (Hadolint 2.15 DL3066)
+USER 101:101
 
 EXPOSE 8080 8443
 
