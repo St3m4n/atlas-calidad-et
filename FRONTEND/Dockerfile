@@ -26,7 +26,7 @@ RUN npm run build
 # Etapa 2: Producción
 # nginx sin privilegios (SonarQube docker:S6471): la imagen nginx-unprivileged
 # corre como el usuario nginx (UID 101) y escucha en puertos mayores a 1024.
-FROM nginxinc/nginx-unprivileged:1.29-alpine
+FROM nginxinc/nginx-unprivileged:1.31-alpine
 
 # Puerto HTTPS publicado en el equipo anfitrión (para redirigir HTTP -> HTTPS)
 # y dirección interna de la API; docker-compose.yml los entrega al encender
