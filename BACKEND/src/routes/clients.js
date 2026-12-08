@@ -1,10 +1,10 @@
 const express = require("express");
 const { pool } = require("../db");
 const { responderError } = require("../middleware/errores");
-const { listarDeLaEmpresa } = require("../utils/listados");
 const { requireAuth } = require("../middleware/auth");
 const validate = require("../middleware/validate");
 const { clienteSchema } = require("../validations/clients");
+const { cifrarCliente, descifrarCliente } = require("../utils/cifrado");
 const router = express.Router();
 
 // R-06: los datos del cliente se leen igual al crear y al actualizar
@@ -22,8 +22,34 @@ const CAMPOS_CLIENTE = [
 
 // Valores enviados, en el orden de CAMPOS_CLIENTE. Un campo que no viene queda
 // en null, salvo es_empresa, que queda en false.
+// NFR-SEG-3: el RUT y los datos bancarios se guardan cifrados (utils/cifrado.js).
 function valoresDelCliente(datos) {
-  return CAMPOS_CLIENTE.map((campo) => datos[campo] ?? (campo === "es_empresa" ? false : null));
+  const cifrados = cifrarCliente(datos);
+  return CAMPOS_CLIENTE.map((campo) => cifrados[campo] ?? (campo === "es_empresa" ? false : null));
+}
+
+// RF-4: un cliente eliminado (eliminación lógica) no se muestra ni se modifica:
+// todas las consultas de clientes llevan la condición "eliminado_en IS NULL".
+// La respuesta no incluye los datos internos de la eliminación y entrega
+// descifrados el RUT y los datos bancarios (NFR-SEG-3).
+function respuestaCliente(fila) {
+  const cliente = descifrarCliente(fila);
+  delete cliente.eliminado_en;
+  delete cliente.eliminado_por;
+  return cliente;
+}
+
+// NFR-SEG-3: si un dato cifrado fue alterado (o la clave no corresponde), se
+// responde un error controlado sin mostrar el dato ni detalles internos.
+function responderErrorCliente(res, err, titulo) {
+  if (err?.code === "ECIFRADO") {
+    console.error(`${titulo}: ${err.message}`);
+    return res.status(500).json({
+      error: titulo,
+      glosa: "No fue posible leer los datos protegidos del cliente: el dato guardado no pasó la verificación de integridad",
+    });
+  }
+  return responderError(res, err, titulo);
 }
 
 router.post("/", requireAuth, validate(clienteSchema), async (req, res) => {
@@ -52,13 +78,23 @@ router.post("/", requireAuth, validate(clienteSchema), async (req, res) => {
       ]
     );
 
-    res.status(201).json(result.rows[0]);
+    res.status(201).json(respuestaCliente(result.rows[0]));
   } catch (err) {
-    return responderError(res, err, "Error al crear cliente");
+    return responderErrorCliente(res, err, "Error al crear cliente");
   }
 });
 
-router.get("/", requireAuth, listarDeLaEmpresa("Error al listar clientes", "SELECT * FROM clientes WHERE empresa_id = $1 ORDER BY id DESC"));
+router.get("/", requireAuth, async (req, res) => {
+  try {
+    const result = await pool.query(
+      "SELECT * FROM clientes WHERE empresa_id = $1 AND eliminado_en IS NULL ORDER BY id DESC",
+      [req.authUser.empresaId]
+    );
+    res.json(result.rows.map(respuestaCliente));
+  } catch (err) {
+    return responderErrorCliente(res, err, "Error al listar clientes");
+  }
+});
 
 router.get("/search", requireAuth, async (req, res) => {
   const { name } = req.query;
@@ -66,12 +102,14 @@ router.get("/search", requireAuth, async (req, res) => {
     const authUser = req.authUser;
 
     const result = await pool.query(
-      "SELECT * FROM clientes WHERE nombre ILIKE $1 AND empresa_id = $2 ORDER BY nombre ASC",
+      "SELECT * FROM clientes WHERE nombre ILIKE $1 AND empresa_id = $2 AND eliminado_en IS NULL ORDER BY nombre ASC",
       [`%${name || ""}%`, authUser.empresaId]
     );
-    res.json(result.rows);
+    // NFR-SEG-3: la búsqueda es por nombre. El RUT y el número de cuenta están
+    // cifrados con un IV aleatorio, así que no se pueden buscar con LIKE.
+    res.json(result.rows.map(respuestaCliente));
   } catch (err) {
-    return responderError(res, err, "Error en búsqueda");
+    return responderErrorCliente(res, err, "Error en búsqueda");
   }
 });
 
@@ -80,16 +118,16 @@ router.get("/:id", requireAuth, async (req, res) => {
     const authUser = req.authUser;
 
     const result = await pool.query(
-      "SELECT * FROM clientes WHERE id=$1 AND empresa_id = $2",
+      "SELECT * FROM clientes WHERE id=$1 AND empresa_id = $2 AND eliminado_en IS NULL",
       [req.params.id, authUser.empresaId]
     );
 
     if (result.rows.length === 0)
       return res.status(404).json({ error: "No encontrado" });
 
-    res.json(result.rows[0]);
+    res.json(respuestaCliente(result.rows[0]));
   } catch (err) {
-    return responderError(res, err, "Error al obtener cliente");
+    return responderErrorCliente(res, err, "Error al obtener cliente");
   }
 });
 
@@ -104,7 +142,7 @@ router.put("/:id", requireAuth, validate(clienteSchema), async (req, res) => {
         nombre_representante=$12, cargo_representante=$13, correo_representante=$14, telefono_representante=$15, relacion_representante=$16,
         direccion_calle=$17, direccion_numero=$18, direccion_ciudad=$19, direccion_region=$20, sitio_web=$21, telefono_corporativo=$22,
         metodo_pago=$23, dia_pago=$24, moneda=$25
-      WHERE id=$26 AND empresa_id = $27 RETURNING *`,
+      WHERE id=$26 AND empresa_id = $27 AND eliminado_en IS NULL RETURNING *`,
       [...valoresDelCliente(req.body), req.params.id, authUser.empresaId]
     );
 
@@ -119,9 +157,9 @@ router.put("/:id", requireAuth, validate(clienteSchema), async (req, res) => {
       ]
     );
 
-    res.json(result.rows[0]);
+    res.json(respuestaCliente(result.rows[0]));
   } catch (err) {
-    return responderError(res, err, "Error al actualizar cliente");
+    return responderErrorCliente(res, err, "Error al actualizar cliente");
   }
 });
 
@@ -137,9 +175,13 @@ router.delete("/:id", requireAuth, async (req, res) => {
       });
     }
 
+    // RF-4: eliminación lógica. El cliente queda en la tabla con la fecha y el
+    // usuario que lo eliminó, y deja de aparecer en listados, búsquedas, métricas
+    // y en la creación de contratos. Sus contratos y documentos se conservan.
     const result = await pool.query(
-      "DELETE FROM clientes WHERE id=$1 AND empresa_id = $2 RETURNING *",
-      [req.params.id, authUser.empresaId]
+      `UPDATE clientes SET eliminado_en = now(), eliminado_por = $3
+       WHERE id = $1 AND empresa_id = $2 AND eliminado_en IS NULL RETURNING id, nombre`,
+      [req.params.id, authUser.empresaId, authUser.usuarioId ?? null]
     );
 
     if (result.rows.length === 0)
@@ -149,11 +191,11 @@ router.delete("/:id", requireAuth, async (req, res) => {
       "INSERT INTO auditoria (usuario_id, accion) VALUES ($1, $2)",
       [
         authUser?.nombreUsuario || null,
-        `CLIENTES_ELIMINAR: eliminó cliente ID ${req.params.id}`,
+        `CLIENTES_ELIMINAR: eliminó (eliminación lógica) cliente ID ${req.params.id} - ${result.rows[0].nombre}`,
       ]
     );
 
-    res.json({ deleted: true });
+    res.json({ deleted: true, eliminacion: "logica" });
   } catch (err) {
     return responderError(res, err, "Error al eliminar cliente");
   }

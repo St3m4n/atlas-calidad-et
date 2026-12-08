@@ -4,6 +4,7 @@ const { pool } = require("../db");
 const { responderError } = require("../middleware/errores");
 const { verificarContrasena } = require("../utils/contrasenas");
 const { opcionesLimiteEnlace } = require("../middleware/limites");
+const { cabecerasDescarga } = require("../utils/tiposArchivo");
 
 const router = express.Router();
 
@@ -39,7 +40,7 @@ async function contratoCompartidoVerificado(req, res) {
       cl.nombre AS cliente_nombre
     FROM contratos c
     INNER JOIN clientes cl ON cl.id = c.cliente_id
-    WHERE c.share_token = $1`,
+    WHERE c.share_token = $1 AND cl.eliminado_en IS NULL`,
     [token]
   );
 
@@ -142,8 +143,8 @@ router.post("/:token/file/:fileId", limiteEnlace, async (req, res) => {
         `DOCUMENTOS_DESCARGAR_ENLACE: descargó el documento "${nombreArchivo}" del contrato ID ${contrato.id} desde el enlace compartido (IP ${req.ip})`,
       ]
     );
-    res.setHeader("Content-Type", "application/pdf");
-    res.setHeader("Content-Disposition", `inline; filename="${nombreArchivo}"`);
+    // RF-5.2: tipo según el archivo, nosniff y nombre saneado (utils/tiposArchivo.js)
+    cabecerasDescarga(res, nombreArchivo, buffer);
     res.send(buffer);
   } catch (err) {
     return responderError(res, err, "Error al obtener archivo");

@@ -37,7 +37,7 @@ router.get("/", requireAuth, async (req, res) => {
         cl.nombre AS cliente
       FROM contratos c
       INNER JOIN clientes cl ON cl.id = c.cliente_id
-      WHERE cl.empresa_id = $1 
+      WHERE cl.empresa_id = $1 AND cl.eliminado_en IS NULL 
         AND c.fecha_fin >= $2 
         AND c.fecha_fin <= $3
       ORDER BY c.fecha_fin ASC
@@ -67,7 +67,7 @@ router.get("/", requireAuth, async (req, res) => {
         cl.nombre AS cliente
       FROM contratos c
       INNER JOIN clientes cl ON cl.id = c.cliente_id
-      WHERE cl.empresa_id = $1 
+      WHERE cl.empresa_id = $1 AND cl.eliminado_en IS NULL 
         AND c.fecha_fin < $2
       ORDER BY c.fecha_fin DESC
       LIMIT 10`,
@@ -93,7 +93,7 @@ router.get("/", requireAuth, async (req, res) => {
     const totalUsuarios = parseInt(totalUsuariosResult.rows[0].total);
 
     const totalClientesResult = await pool.query(
-      "SELECT COUNT(*) as total FROM clientes WHERE empresa_id = $1",
+      "SELECT COUNT(*) as total FROM clientes WHERE empresa_id = $1 AND eliminado_en IS NULL",
       [empresaId]
     );
     const totalClientes = parseInt(totalClientesResult.rows[0].total);
@@ -102,7 +102,7 @@ router.get("/", requireAuth, async (req, res) => {
       `SELECT COUNT(*) as total 
        FROM contratos c
        INNER JOIN clientes cl ON cl.id = c.cliente_id
-       WHERE cl.empresa_id = $1 
+       WHERE cl.empresa_id = $1 AND cl.eliminado_en IS NULL 
          AND c.fecha_fin >= $2 
          AND c.fecha_fin <= $3`,
       [empresaId, hoyFormateado, fecha15DiasFormateada]
@@ -113,7 +113,7 @@ router.get("/", requireAuth, async (req, res) => {
       `SELECT COUNT(*) as total 
        FROM contratos c
        INNER JOIN clientes cl ON cl.id = c.cliente_id
-       WHERE cl.empresa_id = $1 
+       WHERE cl.empresa_id = $1 AND cl.eliminado_en IS NULL 
          AND c.fecha_fin >= $2 
          AND c.fecha_fin <= $3`,
       [empresaId, hoyFormateado, fecha30DiasFormateada]

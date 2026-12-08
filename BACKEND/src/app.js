@@ -85,9 +85,12 @@ const PORT = process.env.PORT || 3000;
 // Solo encendemos el servidor si este archivo se ejecuta directamente
 // (node src/app.js). Cuando lo usan las pruebas, no se enciende.
 if (require.main === module) {
-  app.listen(PORT, () => {
-    console.log(`Atlas API escuchando en puerto ${PORT}`);
-  });
+  // NFR-SEG-3: antes de atender, cifra los datos de clientes que aún estén en
+  // claro (dump de ejemplo o base anterior al cifrado). Es idempotente.
+  require("./utils/cifrado")
+    .cifrarAlIniciar(pool)
+    .then(() => app.listen(PORT, () => console.log(`Atlas API escuchando en puerto ${PORT}`)))
+    .catch((err) => console.error(err));
 }
 
 module.exports = app;
