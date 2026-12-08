@@ -4,7 +4,8 @@
 d8330c3ec712986baeac172382a1876f9d7dc6a5:sonar-project.properties:generic-api-key:5
 sonar-project.properties:generic-api-key:5
 7611fa12171dd4ab5a7803bcd36782b5ade34b60:sonar-project.properties:generic-api-key:5
-# DATA_ENCRYPTION_KEY de .env.example y BACKEND/.env.example es el texto de ejemplo
-# "escribe-aqui-una-clave-aleatoria-de-32-bytes-en-hex" (la API lo rechaza como clave).
+# DATA_ENCRYPTION_KEY en los .env.example (rama et/clientes-documentos, NFR-SEG-3) es el texto de
+# ejemplo "escribe-aqui-...", no una clave real. El checkout con fetch-depth: 0 trae todas las ramas,
+# por eso este falso positivo hacia fallar Gitleaks en cualquier PR.
 d43f537c59d9553e2713d4d4fb48f94e6c7dc610:.env.example:generic-api-key:9
 d43f537c59d9553e2713d4d4fb48f94e6c7dc610:BACKEND/.env.example:generic-api-key:6
