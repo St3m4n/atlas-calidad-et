@@ -135,7 +135,7 @@ describe("RF-5.2 Nombre saneado en Content-Disposition", () => {
     ['foto"\r\nX-Inyectada: si.png', "foto_X-Inyectada: si.png"],
     ["..\\..\\windows/system32.pdf", ".._.._windows_system32.pdf"],
     ["a;b.pdf", "a_b.pdf"],
-    ["‮gpj.exe", "gpj.exe"],
+    [`${String.fromCodePoint(0x202e)}gpj.exe`, "gpj.exe"], // carácter de control de dirección (RLO)
     ["", "documento"],
     [null, "documento"],
   ])("nombreSeguro(%j) -> %s", (nombre, esperado) => {

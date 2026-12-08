@@ -12,10 +12,17 @@ const { filtroTiposArchivo, validarArchivosSubidos, cabecerasDescarga } = requir
 
 const router = express.Router();
 const storage = multer.memoryStorage();
-// RF-5.2: solo PDF, DOC, DOCX, PPT, PPTX, JPG y PNG (extensión y firma del contenido).
-// defParamCharset utf8: los navegadores envían el nombre del archivo en UTF-8 (con
-// latin1, el valor por defecto de multer, "presentación.ppt" se guardaba mal).
-const upload = multer({ storage, limits: { fileSize: 10 * 1024 * 1024 }, fileFilter: filtroTiposArchivo, defParamCharset: "utf8" }); // 10MB por archivo
+// Límites explícitos de subida (Sonar javascript:S5693, revisado): 10 MB por archivo
+// y máximo 10 archivos por solicitud, los mismos que valida el frontend e informa
+// middleware/errores.js. Sonar sugiere 8 MB, pero 10 MB es el tamaño acordado para
+// los documentos de contrato; el peor caso (100 MB en memoria) queda acotado y la
+// ruta exige sesión y pasa por el limitador de solicitudes.
+// RF-5.2: fileFilter deja pasar solo PDF, DOC, DOCX, PPT, PPTX, JPG y PNG (la firma
+// del contenido se revisa después en validarArchivosSubidos). defParamCharset utf8:
+// los navegadores envían el nombre en UTF-8 (con latin1, el valor por defecto de
+// multer, "presentación.ppt" se guardaba mal).
+const opcionesSubida = { fileFilter: filtroTiposArchivo, defParamCharset: "utf8" };
+const upload = multer({ storage, limits: { fileSize: 10 * 1024 * 1024, files: 10 }, ...opcionesSubida }); // NOSONAR
 
 // DEF-05: crear un contrato exige sesión, y el cliente debe ser de la empresa del usuario
 router.post("/", requireAuth, upload.array("files", 10), validarArchivosSubidos, validate(createContractSchema), async (req, res) => {
