@@ -1,5 +1,7 @@
 # Dependabot revisa cada semana si hay versiones nuevas o parches
 # de seguridad y abre un Pull Request por cada actualización.
+# Las alertas de seguridad no se ven afectadas por los "ignore": estos solo
+# evitan PR de versión mayor que ya se probaron y rompen la aplicación.
 version: 2
 updates:
   - package-ecosystem: "npm"
@@ -7,27 +9,52 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5
+    ignore:
+      # Express 5 cambia el comportamiento base (req.body queda undefined si la
+      # solicitud no trae cuerpo, nueva sintaxis de rutas de path-to-regexp 8):
+      # las rutas que destructuran req.body responderían 500 en vez de 400.
+      # Requiere una migración planificada de todas las rutas, no un bump.
+      - dependency-name: "express"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "npm"
     directory: "/FRONTEND"
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5
+    ignore:
+      # Tailwind 4 reemplaza las directivas @tailwind, tailwind.config.js y el
+      # plugin de PostCSS (@tailwindcss/postcss): es una migración de estilos.
+      - dependency-name: "tailwindcss"
+        update-types: ["version-update:semver-major"]
+      # eslint-plugin-react-hooks 7 cambia el formato de configuración
+      # (configs.flat) y agrega reglas del React Compiler que marcan 5 errores
+      # nuevos (set-state-in-effect) en páginas existentes: requiere refactor.
+      - dependency-name: "eslint-plugin-react-hooks"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "npm"
     directory: "/pruebas-e2e"
     schedule:
       interval: "monthly"
 
+  # Node se cambia de versión mayor a mano, solo entre versiones LTS
+  # (las impares como la 25 no son LTS y duran 6 meses). Hoy: Node 24 LTS.
   - package-ecosystem: "docker"
     directory: "/BACKEND"
     schedule:
       interval: "weekly"
+    ignore:
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "docker"
     directory: "/FRONTEND"
     schedule:
       interval: "weekly"
+    ignore:
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
