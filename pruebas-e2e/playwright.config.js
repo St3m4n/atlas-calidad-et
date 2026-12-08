@@ -12,7 +12,11 @@ module.exports = defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: [["list"], ["html", { open: "never" }]],
   use: {
-    baseURL: process.env.BASE_URL || "http://localhost:3351",
+    // NFR-SEG-1: Atlas se sirve solo por HTTPS. El certificado del entorno Docker
+    // es autofirmado, por eso se aceptan errores de certificado en las pruebas
+    // (también para las llamadas directas a la API con "request").
+    baseURL: process.env.BASE_URL || "https://localhost:3351",
+    ignoreHTTPSErrors: true,
     screenshot: "only-on-failure",
     trace: "retain-on-failure",
   },
