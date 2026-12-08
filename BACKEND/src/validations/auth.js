@@ -12,6 +12,15 @@ const loginSchema = yup.object().shape({
     .min(1, "La contraseña es requerida"),
 });
 
+// Refresh token opaco: 32 bytes en base64url (43 caracteres)
+const refreshSchema = yup.object().shape({
+  refreshToken: yup
+    .string()
+    .required("El refresh token es requerido")
+    .max(200, "El refresh token no es válido"),
+});
+
 module.exports = {
   loginSchema,
+  refreshSchema,
 };
