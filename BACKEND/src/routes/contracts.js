@@ -1,13 +1,11 @@
 const express = require("express");
 const multer = require("multer");
-const crypto = require("crypto");
 const { pool } = require("../db");
 const { responderError } = require("../middleware/errores");
 const { listarDeLaEmpresa } = require("../utils/listados");
 const validate = require("../middleware/validate");
 const { requireAuth, requireAdmin } = require("../middleware/auth");
 const { createContractSchema, updateContractSchema } = require("../validations/contracts");
-const { hashContrasena } = require("../utils/contrasenas");
 
 const router = express.Router();
 const storage = multer.memoryStorage();
@@ -515,154 +513,9 @@ router.delete("/:id", requireAdmin, async (req, res) => {
   }
 });
 
-// Endpoint para generar/compartir enlace con contraseña
-router.post("/:id/share", requireAuth, async (req, res) => {
-  try {
-    const authUser = req.authUser;
-
-    const empresaId = authUser.empresaId;
-    const contratoId = req.params.id;
-    const { password } = req.body;
-
-    if (!password || password.length < 4) {
-      return res.status(400).json({
-        error: "Contraseña inválida",
-        glosa: "La contraseña debe tener al menos 4 caracteres",
-      });
-    }
-
-    // Verificar que el contrato pertenece a la empresa del usuario
-    const contratoCheck = await pool.query(
-      `SELECT c.id, c.titulo
-       FROM contratos c
-       INNER JOIN clientes cl ON cl.id = c.cliente_id
-       WHERE c.id = $1 AND cl.empresa_id = $2`,
-      [contratoId, empresaId]
-    );
-
-    if (contratoCheck.rows.length === 0) {
-      return res.status(404).json({
-        error: "No encontrado",
-        glosa: "Contrato no encontrado o no pertenece a tu empresa",
-      });
-    }
-
-    // Generar token único
-    const shareToken = crypto.randomBytes(32).toString("hex");
-
-    // R-08 / DEF-006: la contraseña del enlace se guarda con hash bcrypt
-    // (antes quedaba en texto plano en la columna share_password_hash)
-    await pool.query(
-      `UPDATE contratos 
-       SET share_token = $1, share_password_hash = $2, share_enabled = true
-       WHERE id = $3`,
-      [shareToken, await hashContrasena(password), contratoId]
-    );
-
-    await pool.query(
-      "INSERT INTO auditoria (usuario_id, accion) VALUES ($1, $2)",
-      [
-        authUser?.nombreUsuario || null,
-        `CONTRATOS_COMPARTIR: generó enlace compartido para contrato ID ${contratoId}`,
-      ]
-    );
-
-    const baseUrl = process.env.FRONTEND_URL || "http://localhost:5173";
-    const shareUrl = `${baseUrl}/contratos/compartido/${shareToken}`;
-
-    res.json({
-      shareUrl,
-      shareToken,
-      message: "Enlace compartido generado exitosamente",
-    });
-  } catch (err) {
-    return responderError(res, err, "Error al generar enlace compartido");
-  }
-});
-
-// Endpoint para desactivar compartir
-router.delete("/:id/share", requireAuth, async (req, res) => {
-  try {
-    const authUser = req.authUser;
-
-    const empresaId = authUser.empresaId;
-    const contratoId = req.params.id;
-
-    // Verificar que el contrato pertenece a la empresa del usuario
-    const contratoCheck = await pool.query(
-      `SELECT c.id
-       FROM contratos c
-       INNER JOIN clientes cl ON cl.id = c.cliente_id
-       WHERE c.id = $1 AND cl.empresa_id = $2`,
-      [contratoId, empresaId]
-    );
-
-    if (contratoCheck.rows.length === 0) {
-      return res.status(404).json({
-        error: "No encontrado",
-        glosa: "Contrato no encontrado o no pertenece a tu empresa",
-      });
-    }
-
-    await pool.query(
-      `UPDATE contratos 
-       SET share_token = NULL, share_password_hash = NULL, share_enabled = false
-       WHERE id = $1`,
-      [contratoId]
-    );
-
-    await pool.query(
-      "INSERT INTO auditoria (usuario_id, accion) VALUES ($1, $2)",
-      [
-        authUser?.nombreUsuario || null,
-        `CONTRATOS_COMPARTIR: desactivó enlace compartido para contrato ID ${contratoId}`,
-      ]
-    );
-
-    res.json({ message: "Enlace compartido desactivado" });
-  } catch (err) {
-    return responderError(res, err, "Error al desactivar enlace compartido");
-  }
-});
-
-// Endpoint para obtener información del enlace compartido (solo para el dueño)
-router.get("/:id/share", requireAuth, async (req, res) => {
-  try {
-    const authUser = req.authUser;
-
-    const empresaId = authUser.empresaId;
-    const contratoId = req.params.id;
-
-    // Verificar que el contrato pertenece a la empresa del usuario
-    const contratoCheck = await pool.query(
-      `SELECT c.id, c.share_token, c.share_enabled
-       FROM contratos c
-       INNER JOIN clientes cl ON cl.id = c.cliente_id
-       WHERE c.id = $1 AND cl.empresa_id = $2`,
-      [contratoId, empresaId]
-    );
-
-    if (contratoCheck.rows.length === 0) {
-      return res.status(404).json({
-        error: "No encontrado",
-        glosa: "Contrato no encontrado o no pertenece a tu empresa",
-      });
-    }
-
-    const contrato = contratoCheck.rows[0];
-    const baseUrl = process.env.FRONTEND_URL || "http://localhost:5173";
-    const shareUrl = contrato.share_token
-      ? `${baseUrl}/contratos/compartido/${contrato.share_token}`
-      : null;
-
-    res.json({
-      shareEnabled: contrato.share_enabled || false,
-      shareToken: contrato.share_token,
-      shareUrl,
-    });
-  } catch (err) {
-    return responderError(res, err, "Error al obtener información de compartir");
-  }
-});
+// ERS v2.0, sección 2.2: los documentos del contrato se comparten mediante
+// invitaciones (routes/invitaciones.js). Reemplazan al enlace con contraseña del
+// ERS v1 (RF-5.5: POST, GET y DELETE /contratos/:id/share), que se retiró.
+router.use("/:id/invitaciones", requireAuth, contratoDeMiEmpresa, require("./invitaciones"));
 
 module.exports = router;

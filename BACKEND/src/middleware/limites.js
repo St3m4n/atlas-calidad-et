@@ -4,6 +4,7 @@
 // entorno, por ejemplo para el perfil "carga" de k6, que simula 200 personas
 // desde un mismo equipo.
 const { ipKeyGenerator } = require("express-rate-limit");
+const { hashToken } = require("../utils/invitaciones");
 
 const UN_MINUTO = 60 * 1000;
 const QUINCE_MINUTOS = 15 * 60 * 1000;
@@ -49,21 +50,23 @@ function opcionesLimiteLogin() {
   };
 }
 
-// Contrato compartido (R-08): 20 contraseñas fallidas cada 15 minutos por IP y enlace,
-// para que no se pueda adivinar la contraseña de un enlace probando muchas
-function opcionesLimiteEnlace() {
+// Invitaciones a documentos de un contrato (ERS v2.0, sección 2.2; antes R-08 para el
+// enlace con contraseña): 10 intentos fallidos cada 15 minutos por IP e invitación,
+// para que no se pueda adivinar el correo de la persona invitada probando muchos.
+// El token llega en el cuerpo; la clave usa su hash para no guardarlo en memoria.
+function opcionesLimiteInvitacion() {
   return {
     windowMs: QUINCE_MINUTOS,
-    limit: leerEntero("LIMITE_ENLACE_FALLIDOS", 20),
+    limit: leerEntero("LIMITE_INVITACION_FALLIDOS", 10),
     skipSuccessfulRequests: true,
     standardHeaders: "draft-8",
     legacyHeaders: false,
-    keyGenerator: (req) => `${ipKeyGenerator(req.ip)}:${req.params.token || ""}`,
+    keyGenerator: (req) => `${ipKeyGenerator(req.ip)}:${hashToken(req.body?.token ?? "")}`,
     message: {
       error: "Demasiados intentos",
-      glosa: "Demasiadas contraseñas incorrectas para este enlace. Espera 15 minutos y vuelve a intentarlo",
+      glosa: "Demasiados intentos fallidos con esta invitación. Espera 15 minutos y vuelve a intentarlo",
     },
   };
 }
 
-module.exports = { opcionesLimiteGeneral, opcionesLimiteLogin, opcionesLimiteEnlace };
+module.exports = { opcionesLimiteGeneral, opcionesLimiteLogin, opcionesLimiteInvitacion };
