@@ -14,7 +14,10 @@ const { clienteDePrueba } = require("../apoyo");
 const FALLA_BD = Object.assign(new Error('relation "contratos" does not exist'), { code: "42P01" });
 const GLOSA_GENERICA = "Ocurrió un problema al procesar la solicitud. Intenta nuevamente";
 
+const sesiones = require("../../src/utils/sesiones");
+
 const token = firmarToken({
+  sid: 1,
   usuarioId: 1,
   nombreUsuario: "admin",
   empresaUsuarioId: 1,
@@ -92,6 +95,8 @@ const CASOS = RUTAS.map(([metodo, ruta, cuerpo = null, consultasPrevias = 0]) =>
 
 describe("R-04 Si la base de datos falla, la API responde 500 sin detalles internos", () => {
   test.each(CASOS)("%s %s -> 500 con mensaje genérico", async (metodo, ruta, cuerpo, consultasPrevias) => {
+    // La sesión del token se da por abierta: la falla simulada es la de la ruta
+    jest.spyOn(sesiones, "sesionVigente").mockResolvedValue(true);
     const consulta = jest.spyOn(pool, "query");
     for (let i = 0; i < consultasPrevias; i++) consulta.mockResolvedValueOnce({ rows: [{ id: 1 }], rowCount: 1 });
     consulta.mockRejectedValue(FALLA_BD);

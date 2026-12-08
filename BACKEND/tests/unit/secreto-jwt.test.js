@@ -59,10 +59,14 @@ describe("R-01 La API no inicia sin una clave JWT propia", () => {
 describe("R-01 y R-06 Un solo lugar firma y verifica los tokens", () => {
   const { firmarToken, getUserFromAuthHeader } = require("../../src/middleware/auth");
 
-  test("Un token firmado por la API se acepta y dura 2 horas", () => {
+  // RF-1.2 / 3.1.2 (ERS v2.0): antes duraba 2 horas; ahora es un token de acceso
+  // de corta vigencia con identificador propio (jti), renovable con el refresh token
+  test("Un token firmado por la API se acepta, dura 15 minutos y tiene jti", () => {
     const sesion = getUserFromAuthHeader(conToken(firmarToken(SESION_ADMIN)));
     expect(sesion).toEqual(expect.objectContaining(SESION_ADMIN));
-    expect(sesion.exp - sesion.iat).toBe(2 * 60 * 60);
+    expect(sesion.exp - sesion.iat).toBe(15 * 60);
+    expect(sesion.jti).toEqual(expect.any(String));
+    expect(getUserFromAuthHeader(conToken(firmarToken(SESION_ADMIN))).jti).not.toBe(sesion.jti);
   });
 
   test("Un token de administrador fabricado con la clave «inseguro» no se acepta", () => {
