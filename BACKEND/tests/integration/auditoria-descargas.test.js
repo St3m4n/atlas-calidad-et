@@ -1,6 +1,6 @@
 // PRUEBAS DE INTEGRACIÓN - RF-6.1 (DEF-ET-04): la descarga de documentos es una
 // acción crítica y debe quedar registrada en la auditoría, tanto la que hace un
-// usuario con sesión como la que se hace desde un enlace compartido.
+// usuario con sesión como la que hace una persona invitada (invitaciones, ERS v2.0).
 // La prueba crea su propio contrato con un PDF y lo borra al terminar.
 const request = require("supertest");
 const app = require("../../src/app");
@@ -9,7 +9,7 @@ const { conToken, iniciarSesion, crearContratoConPdf, borrarContrato } = require
 
 const PDF_DE_PRUEBA = Buffer.from("%PDF-1.4\n% documento de prueba DEF-ET-04\n");
 const NOMBRE_ARCHIVO = `auditoria-${Date.now()}.pdf`;
-const CLAVE_ENLACE = "clave-auditoria-1";
+const CORREO_INVITADO = `invitado-${Date.now()}@prueba.cl`;
 
 let tokenAdmin;
 let tokenEditor;
@@ -28,6 +28,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await pool.query("DELETE FROM auditoria WHERE accion LIKE $1", [`%${NOMBRE_ARCHIVO}%`]);
+  await pool.query("DELETE FROM auditoria WHERE accion LIKE $1", [`%${CORREO_INVITADO}%`]);
   await borrarContrato(contratoId);
   await pool.end();
 });
@@ -75,20 +76,22 @@ describe("RF-6.1 / DEF-ET-04 Auditoría de descargas de documentos", () => {
     expect(await registrosDeDescarga()).toHaveLength(antes);
   });
 
-  test("La descarga desde un enlace compartido queda registrada como visitante", async () => {
-    const compartir = await request(app)
-      .post(`/contratos/${contratoId}/share`)
+  test("La descarga de una persona invitada queda a nombre de quien la invitó, con su correo", async () => {
+    const invitar = await request(app)
+      .post(`/contratos/${contratoId}/invitaciones`)
       .set(conToken(tokenAdmin))
-      .send({ password: CLAVE_ENLACE });
-    expect(compartir.status).toBe(200);
+      .send({ correo: CORREO_INVITADO, permiso: "descargar" });
+    expect(invitar.status).toBe(201);
+    const token = invitar.body.enlace.split("/invitacion/")[1];
 
     const res = await request(app)
-      .post(`/public/contratos/${compartir.body.shareToken}/file/${archivoId}`)
-      .send({ password: CLAVE_ENLACE });
+      .post(`/public/invitaciones/documentos/${archivoId}`)
+      .send({ token, correo: CORREO_INVITADO, modo: "descargar" });
     expect(res.status).toBe(200);
 
     const ultimo = (await registrosDeDescarga()).at(-1);
-    expect(ultimo.usuario_id).toBe("visitante-enlace");
-    expect(ultimo.accion).toContain("DOCUMENTOS_DESCARGAR_ENLACE");
+    expect(ultimo.usuario_id).toBe("admin");
+    expect(ultimo.accion).toContain("DOCUMENTOS_DESCARGAR_INVITACION");
+    expect(ultimo.accion).toContain(CORREO_INVITADO);
   });
 });
