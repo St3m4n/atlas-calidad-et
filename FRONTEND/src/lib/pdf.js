@@ -1,6 +1,6 @@
 // Ayudas para mostrar los PDF de los contratos (DEF-04 y R-08).
 // La API ya no entrega archivos por un enlace directo: hay que pedirlos con el
-// token de la sesión (o con la contraseña del enlace compartido en el cuerpo).
+// token de la sesión (o, en una invitación, con el código y el correo en el cuerpo).
 // Por eso el PDF se descarga con axios y se muestra desde memoria con una URL
 // temporal "blob:", que no lleva ni el token ni la contraseña.
 
@@ -27,4 +27,17 @@ export async function abrirPdfEnPestana(pedirArchivo) {
     ventana?.close();
     return false;
   }
+}
+
+// Descarga un archivo recibido como datos (por ejemplo, desde una invitación con
+// permiso de descarga) con su nombre original
+export function descargarArchivo(datos, nombre) {
+  const url = urlTemporalDePdf(datos);
+  const enlace = document.createElement("a");
+  enlace.href = url;
+  enlace.download = nombre || "documento.pdf";
+  document.body.appendChild(enlace);
+  enlace.click();
+  enlace.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
