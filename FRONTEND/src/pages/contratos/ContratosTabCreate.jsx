@@ -23,6 +23,7 @@ import VisibilityIcon from "@mui/icons-material/Visibility";
 import CloseIcon from "@mui/icons-material/Close";
 import { api } from "../../lib/api";
 import { toast } from "sonner";
+import { ACCEPT_DOCUMENTOS, MENSAJE_TIPOS_DOCUMENTO, documentoPermitido } from "../../lib/tiposArchivo";
 
 export default function ContratosTabCreate({ onSuccess, onLoad }) {
   const [form, setForm] = useState({
@@ -48,8 +49,9 @@ export default function ContratosTabCreate({ onSuccess, onLoad }) {
   }, []);
 
   const validateFile = (file) => {
-    if (file.type !== "application/pdf") {
-      toast.error(`El archivo ${file.name} no es un PDF válido`);
+    // RF-5.2: PDF, DOC, DOCX, PPT, PPTX, JPG y PNG (lib/tiposArchivo.js)
+    if (!documentoPermitido(file)) {
+      toast.error(`El archivo ${file.name} no es de un tipo permitido. ${MENSAJE_TIPOS_DOCUMENTO}`);
       return false;
     }
     if (file.size > 10 * 1024 * 1024) {
@@ -257,7 +259,7 @@ export default function ContratosTabCreate({ onSuccess, onLoad }) {
             <input
               id="file-input-tab"
               type="file"
-              accept=".pdf"
+              accept={ACCEPT_DOCUMENTOS}
               multiple
               style={{ display: "none" }}
               onChange={handleFileInput}
@@ -273,10 +275,10 @@ export default function ContratosTabCreate({ onSuccess, onLoad }) {
               <Typography variant="body1" color="text.secondary" textAlign="center">
                 {isDragging
                   ? "Suelta los archivos aquí"
-                  : "Arrastra y suelta archivos PDF aquí, o haz clic para seleccionar"}
+                  : "Arrastra y suelta documentos aquí (PDF, Word, PowerPoint, JPG o PNG), o haz clic para seleccionar"}
               </Typography>
               <Typography variant="caption" color="text.secondary" textAlign="center">
-                Arrastra y suelta o selecciona múltiples archivos PDF (máximo 10, 10MB cada uno)
+                Arrastra y suelta o selecciona varios documentos PDF, DOC, DOCX, PPT, PPTX, JPG o PNG (máximo 10, 10MB cada uno)
               </Typography>
             </Stack>
           </Paper>

@@ -28,6 +28,7 @@ import { api } from "../../lib/api";
 import { urlTemporalDePdf } from "../../lib/pdf";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
+import { ACCEPT_DOCUMENTOS, MENSAJE_TIPOS_DOCUMENTO, documentoPermitido } from "../../lib/tiposArchivo";
 import { useFormik } from "formik";
 import { contratoSchema } from "../../validations/contracts";
 import { useAuth } from "../../hooks/useAuth";
@@ -159,8 +160,9 @@ export default function ContratoForm() {
   }, [id, isEdit]);
 
   const validateFile = (file) => {
-    if (file.type !== "application/pdf") {
-      toast.error(`El archivo ${file.name} no es un PDF válido`);
+    // RF-5.2: PDF, DOC, DOCX, PPT, PPTX, JPG y PNG (lib/tiposArchivo.js)
+    if (!documentoPermitido(file)) {
+      toast.error(`El archivo ${file.name} no es de un tipo permitido. ${MENSAJE_TIPOS_DOCUMENTO}`);
       return false;
     }
     if (file.size > 10 * 1024 * 1024) {
@@ -451,7 +453,7 @@ export default function ContratoForm() {
                 <input
                   id="file-input"
                   type="file"
-                  accept=".pdf"
+                  accept={ACCEPT_DOCUMENTOS}
                   multiple
                   style={{ display: "none" }}
                   onChange={handleFileInput}
@@ -471,7 +473,7 @@ export default function ContratoForm() {
                   >
                     {isDragging
                       ? "Suelta los archivos aquí"
-                      : "Arrastra y suelta archivos PDF aquí, o haz clic para seleccionar"}
+                      : "Arrastra y suelta documentos aquí (PDF, Word, PowerPoint, JPG o PNG), o haz clic para seleccionar"}
                   </Typography>
                   <Typography
                     variant="caption"
@@ -479,8 +481,8 @@ export default function ContratoForm() {
                     textAlign="center"
                   >
                     {isEdit
-                      ? "Puedes agregar múltiples archivos PDF (máximo 10, 10MB cada uno)"
-                      : "Arrastra y suelta o selecciona múltiples archivos PDF (máximo 10, 10MB cada uno)"}
+                      ? "Puedes agregar varios documentos PDF, DOC, DOCX, PPT, PPTX, JPG o PNG (máximo 10, 10MB cada uno)"
+                      : "Arrastra y suelta o selecciona varios documentos PDF, DOC, DOCX, PPT, PPTX, JPG o PNG (máximo 10, 10MB cada uno)"}
                   </Typography>
                 </Stack>
               </Paper>

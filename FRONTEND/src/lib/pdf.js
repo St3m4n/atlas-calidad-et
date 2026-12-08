@@ -5,8 +5,11 @@
 // temporal "blob:", que no lleva ni el token ni la contraseña.
 import { abrirDocumento } from "./abrirDocumento";
 
+// RF-5.2: los documentos también pueden ser imágenes u Office. Si la respuesta ya
+// trae su tipo (axios con responseType "blob" usa el Content-Type de la API), se
+// conserva; si no, se asume PDF como antes.
 export function urlTemporalDePdf(datos) {
-  return URL.createObjectURL(new Blob([datos], { type: "application/pdf" }));
+  return URL.createObjectURL(new Blob([datos], { type: datos?.type || "application/pdf" }));
 }
 
 // Abre el PDF en una pestaña nueva. Desde U-05 delega en abrirDocumento(), que

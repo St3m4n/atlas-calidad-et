@@ -6,6 +6,7 @@ const { listarDeLaEmpresa } = require("../utils/listados");
 const validate = require("../middleware/validate");
 const { requireAuth, requireAdmin } = require("../middleware/auth");
 const { createContractSchema, updateContractSchema } = require("../validations/contracts");
+const { filtroTiposArchivo, validarArchivosSubidos, cabecerasDescarga } = require("../utils/tiposArchivo");
 
 const router = express.Router();
 const storage = multer.memoryStorage();
@@ -14,10 +15,15 @@ const storage = multer.memoryStorage();
 // middleware/errores.js. Sonar sugiere 8 MB, pero 10 MB es el tamaño acordado para
 // los documentos de contrato; el peor caso (100 MB en memoria) queda acotado y la
 // ruta exige sesión y pasa por el limitador de solicitudes.
-const upload = multer({ storage, limits: { fileSize: 10 * 1024 * 1024, files: 10 } }); // NOSONAR
+// RF-5.2: fileFilter deja pasar solo PDF, DOC, DOCX, PPT, PPTX, JPG y PNG (la firma
+// del contenido se revisa después en validarArchivosSubidos). defParamCharset utf8:
+// los navegadores envían el nombre en UTF-8 (con latin1, el valor por defecto de
+// multer, "presentación.ppt" se guardaba mal).
+const opcionesSubida = { fileFilter: filtroTiposArchivo, defParamCharset: "utf8" };
+const upload = multer({ storage, limits: { fileSize: 10 * 1024 * 1024, files: 10 }, ...opcionesSubida }); // NOSONAR
 
 // DEF-05: crear un contrato exige sesión, y el cliente debe ser de la empresa del usuario
-router.post("/", requireAuth, upload.array("files", 10), validate(createContractSchema), async (req, res) => {
+router.post("/", requireAuth, upload.array("files", 10), validarArchivosSubidos, validate(createContractSchema), async (req, res) => {
   const {
     cliente_id,
     titulo,
@@ -28,7 +34,7 @@ router.post("/", requireAuth, upload.array("files", 10), validate(createContract
   try {
     const clientIdNum = Number(cliente_id);
     const clienteDeLaEmpresa = await pool.query(
-      "SELECT 1 FROM clientes WHERE id = $1 AND empresa_id = $2",
+      "SELECT 1 FROM clientes WHERE id = $1 AND empresa_id = $2 AND eliminado_en IS NULL",
       [clientIdNum, req.authUser.empresaId]
     );
     if (clienteDeLaEmpresa.rows.length === 0) {
@@ -80,7 +86,7 @@ router.get("/", requireAuth, listarDeLaEmpresa("Error al listar contratos", `
         cl.nombre AS cliente_nombre
       FROM contratos c
       INNER JOIN clientes cl ON cl.id = c.cliente_id
-      WHERE cl.empresa_id = $1
+      WHERE cl.empresa_id = $1 AND cl.eliminado_en IS NULL
       ORDER BY c.id DESC
     `));
 
@@ -99,7 +105,7 @@ router.get("/estados", requireAuth, async (req, res) => {
       `SELECT c.id, c.cliente_id, c.titulo, c.descripcion, c.fecha_inicio, c.fecha_fin, c.created_at
        FROM contratos c
        INNER JOIN clientes cl ON cl.id = c.cliente_id
-       WHERE cl.empresa_id = $1 
+       WHERE cl.empresa_id = $1 AND cl.eliminado_en IS NULL 
          AND c.fecha_fin >= $2 
          AND c.fecha_fin <= $3
        ORDER BY c.fecha_fin ASC
@@ -111,7 +117,7 @@ router.get("/estados", requireAuth, async (req, res) => {
       `SELECT c.id, c.cliente_id, c.titulo, c.descripcion, c.fecha_inicio, c.fecha_fin, c.created_at
        FROM contratos c
        INNER JOIN clientes cl ON cl.id = c.cliente_id
-       WHERE cl.empresa_id = $1 
+       WHERE cl.empresa_id = $1 AND cl.eliminado_en IS NULL 
          AND c.fecha_fin < $2
        ORDER BY c.fecha_fin DESC
        LIMIT 3`,
@@ -161,7 +167,7 @@ router.get("/dashboard", requireAuth, async (req, res) => {
     const totalUsuarios = Number.parseInt(totalUsuariosResult.rows[0].total, 10);
 
     const totalClientesResult = await pool.query(
-      "SELECT COUNT(*) as total FROM clientes WHERE empresa_id = $1",
+      "SELECT COUNT(*) as total FROM clientes WHERE empresa_id = $1 AND eliminado_en IS NULL",
       [empresaId]
     );
     const totalClientes = Number.parseInt(totalClientesResult.rows[0].total, 10);
@@ -170,7 +176,7 @@ router.get("/dashboard", requireAuth, async (req, res) => {
       `SELECT COUNT(*) as total 
        FROM contratos c
        INNER JOIN clientes cl ON cl.id = c.cliente_id
-       WHERE cl.empresa_id = $1 
+       WHERE cl.empresa_id = $1 AND cl.eliminado_en IS NULL 
          AND c.fecha_fin >= $2 
          AND c.fecha_fin <= $3`,
       [empresaId, hoyFormateado, fecha7DiasFormateada]
@@ -181,7 +187,7 @@ router.get("/dashboard", requireAuth, async (req, res) => {
       `SELECT COUNT(*) as total 
        FROM contratos c
        INNER JOIN clientes cl ON cl.id = c.cliente_id
-       WHERE cl.empresa_id = $1 
+       WHERE cl.empresa_id = $1 AND cl.eliminado_en IS NULL 
          AND c.fecha_fin >= $2 
          AND c.fecha_fin <= $3`,
       [empresaId, hoyFormateado, fecha15DiasFormateada]
@@ -192,7 +198,7 @@ router.get("/dashboard", requireAuth, async (req, res) => {
       `SELECT COUNT(*) as total 
        FROM contratos c
        INNER JOIN clientes cl ON cl.id = c.cliente_id
-       WHERE cl.empresa_id = $1 
+       WHERE cl.empresa_id = $1 AND cl.eliminado_en IS NULL 
          AND c.fecha_fin >= $2 
          AND c.fecha_fin <= $3`,
       [empresaId, hoyFormateado, fecha30DiasFormateada]
@@ -219,7 +225,7 @@ router.get("/:id", requireAuth, async (req, res) => {
       `SELECT c.id, c.cliente_id, c.titulo, c.descripcion, c.fecha_inicio, c.fecha_fin, c.created_at
        FROM contratos c
        INNER JOIN clientes cl ON cl.id = c.cliente_id
-       WHERE c.id = $1 AND cl.empresa_id = $2`,
+       WHERE c.id = $1 AND cl.empresa_id = $2 AND cl.eliminado_en IS NULL`,
       [req.params.id, req.authUser.empresaId]
     );
     if (result.rows.length === 0)
@@ -230,7 +236,7 @@ router.get("/:id", requireAuth, async (req, res) => {
   }
 });
 
-router.put("/:id", requireAuth, upload.array("files", 10), validate(updateContractSchema), async (req, res) => {
+router.put("/:id", requireAuth, upload.array("files", 10), validarArchivosSubidos, validate(updateContractSchema), async (req, res) => {
   try {
     const authUser = req.authUser;
 
@@ -241,7 +247,7 @@ router.put("/:id", requireAuth, upload.array("files", 10), validate(updateContra
       `SELECT c.id, c.cliente_id, c.titulo
        FROM contratos c
        INNER JOIN clientes cl ON cl.id = c.cliente_id
-       WHERE c.id = $1 AND cl.empresa_id = $2`,
+       WHERE c.id = $1 AND cl.empresa_id = $2 AND cl.eliminado_en IS NULL`,
       [contratoId, empresaId]
     );
 
@@ -260,6 +266,14 @@ router.put("/:id", requireAuth, upload.array("files", 10), validate(updateContra
     let paramIndex = 1;
 
     if (cliente_id !== undefined) {
+      // RF-4: el contrato solo se puede pasar a un cliente vigente de la misma empresa
+      const clienteNuevo = await pool.query(
+        "SELECT 1 FROM clientes WHERE id = $1 AND empresa_id = $2 AND eliminado_en IS NULL",
+        [Number(cliente_id), empresaId]
+      );
+      if (clienteNuevo.rows.length === 0) {
+        return res.status(404).json({ error: "Cliente no encontrado" });
+      }
       updates.push(`cliente_id = $${paramIndex}`);
       values.push(Number(cliente_id));
       paramIndex++;
@@ -356,7 +370,7 @@ async function contratoDeMiEmpresa(req, res, next) {
     const result = await pool.query(
       `SELECT c.id FROM contratos c
        INNER JOIN clientes cl ON cl.id = c.cliente_id
-       WHERE c.id = $1 AND cl.empresa_id = $2`,
+       WHERE c.id = $1 AND cl.empresa_id = $2 AND cl.eliminado_en IS NULL`,
       [req.params.id, req.authUser.empresaId]
     );
     if (result.rows.length === 0) return noEncontrado();
@@ -397,8 +411,8 @@ function descargarDocumento(consulta, parametros) {
           `DOCUMENTOS_DESCARGAR: descargó el documento "${nombreArchivo}" del contrato ID ${req.params.id}`,
         ]
       );
-      res.setHeader("Content-Type", "application/pdf");
-      res.setHeader("Content-Disposition", `inline; filename="${nombreArchivo}"`);
+      // RF-5.2: tipo según el archivo, nosniff y nombre saneado (utils/tiposArchivo.js)
+      cabecerasDescarga(res, nombreArchivo, buffer);
       res.send(buffer);
     } catch (err) {
       return responderError(res, err, "Error al obtener archivo");
@@ -442,7 +456,7 @@ router.delete("/:id/file/:fileId", requireAuth, async (req, res) => {
       `SELECT c.id
        FROM contratos c
        INNER JOIN clientes cl ON cl.id = c.cliente_id
-       WHERE c.id = $1 AND cl.empresa_id = $2`,
+       WHERE c.id = $1 AND cl.empresa_id = $2 AND cl.eliminado_en IS NULL`,
       [contratoId, empresaId]
     );
 
@@ -493,7 +507,7 @@ router.delete("/:id", requireAdmin, async (req, res) => {
     const propio = await pool.query(
       `SELECT c.id FROM contratos c
        JOIN clientes cl ON cl.id = c.cliente_id
-       WHERE c.id = $1 AND cl.empresa_id = $2`,
+       WHERE c.id = $1 AND cl.empresa_id = $2 AND cl.eliminado_en IS NULL`,
       [req.params.id, authUser.empresaId]
     );
     if (propio.rows.length === 0)

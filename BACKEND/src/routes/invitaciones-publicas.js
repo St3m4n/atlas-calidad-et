@@ -18,6 +18,7 @@ const validate = require("../middleware/validate");
 const { responderError } = require("../middleware/errores");
 const { opcionesLimiteInvitacion } = require("../middleware/limites");
 const { accesoInvitacionSchema, documentoInvitacionSchema } = require("../validations/invitaciones");
+const { cabecerasDescarga } = require("../utils/tiposArchivo");
 const { registrarAuditoria } = require("../utils/auditoria");
 const {
   hashToken,
@@ -54,7 +55,7 @@ async function invitacionVerificada(req, res) {
      FROM invitaciones_contrato i
      INNER JOIN contratos c ON c.id = i.contrato_id
      INNER JOIN clientes cl ON cl.id = c.cliente_id
-     WHERE i.token_hash = $1`,
+     WHERE i.token_hash = $1 AND cl.eliminado_en IS NULL`,
     [hashToken(token)]
   );
   const invitacion = rows[0];
@@ -76,14 +77,6 @@ async function invitacionVerificada(req, res) {
     return null;
   }
   return invitacion;
-}
-
-// El nombre del archivo va limpio en el encabezado (sin comillas ni saltos de
-// línea) y, con caracteres especiales, también codificado en filename*
-function encabezadoArchivo(tipo, nombre) {
-  const limpio = [...String(nombre)].map((c) => (c < " " || c === '"' || c === "\\" ? "_" : c)).join("");
-  const ascii = limpio.replaceAll(/[^ -~]/g, "_");
-  return `${tipo}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(limpio)}`;
 }
 
 // Confirma el correo y entrega el contrato y la lista de documentos
@@ -165,8 +158,12 @@ router.post(
         invitacion.creada_por,
         `${accion}: ${invitacion.correo} ${modo === "descargar" ? "descargó" : "abrió"} el documento "${nombreArchivo}" del contrato ID ${invitacion.contrato_id} (invitación ${invitacion.id}, IP ${req.ip})`
       );
-      res.setHeader("Content-Type", "application/pdf");
-      res.setHeader("Content-Disposition", encabezadoArchivo(modo === "descargar" ? "attachment" : "inline", nombreArchivo));
+      // RF-5.2: tipo real del documento (PDF, Office o imagen), nosniff y nombre saneado.
+      // Si la invitación pide descargar, se fuerza attachment aunque el tipo se pueda ver.
+      cabecerasDescarga(res, nombreArchivo, doc.rows[0].document);
+      if (modo === "descargar") {
+        res.setHeader("Content-Disposition", res.getHeader("Content-Disposition").replace(/^inline/, "attachment"));
+      }
       res.send(doc.rows[0].document);
     } catch (err) {
       return responderError(res, err, "Error al obtener el documento");

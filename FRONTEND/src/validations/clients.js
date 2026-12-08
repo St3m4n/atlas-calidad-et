@@ -1,4 +1,31 @@
 import * as yup from "yup";
+import { calculateRutVerifier } from "@fdograph/rut-utilities";
+
+// NFR-USAB-4: reglas alineadas con BACKEND/src/validations/clients.js. El
+// formulario muestra cada mensaje junto a su campo y dice qué corregir.
+
+// RUT chileno: cuerpo de 7 u 8 dígitos (con o sin puntos), guion y dígito
+// verificador (0-9 o K). El dígito se calcula con @fdograph/rut-utilities.
+export function rutValido(valor) {
+  const partes = /^(\d{1,2}(?:\.?\d{3}){2})-([\dkK])$/.exec(String(valor ?? "").trim());
+  return Boolean(partes) && calculateRutVerifier(partes[1].replaceAll(".", "")).toUpperCase() === partes[2].toUpperCase();
+}
+
+// Teléfono chileno: 9 dígitos, opcionalmente con +56 adelante. Se permiten
+// espacios, guiones y paréntesis.
+export function telefonoValido(valor) {
+  return /^(\+?56)?\d{9}$/.test(String(valor || "").replaceAll(/[\s()-]/g, ""));
+}
+
+// Mismos mensajes que la API para los tres teléfonos del cliente
+function telefono(nombre) {
+  const formato = `El ${nombre} debe tener 9 dígitos (por ejemplo, 912345678 o +56 9 1234 5678)`;
+  return yup
+    .string()
+    .required(`El ${nombre} es requerido`)
+    .test("telefono-chileno", formato, (valor) => !valor || telefonoValido(valor))
+    .max(50, `El ${nombre} no puede exceder 50 caracteres`);
+}
 
 export const clienteSchema = yup.object().shape({
   nombre: yup
@@ -11,15 +38,17 @@ export const clienteSchema = yup.object().shape({
     .required("El correo es requerido")
     .email("El correo debe tener un formato válido")
     .max(255, "El correo no puede exceder 255 caracteres"),
-  telefono: yup
-    .string()
-    .required("El teléfono es requerido")
-    .max(50, "El teléfono no puede exceder 50 caracteres"),
+  telefono: telefono("teléfono"),
   es_empresa: yup.boolean().default(false),
   rut: yup
     .string()
     .required("El RUT es requerido")
-    .max(20, "El RUT no puede exceder 20 caracteres"),
+    .max(20, "El RUT no puede exceder 20 caracteres")
+    .test(
+      "rut-chileno",
+      "El RUT no es válido: revisa los números y el dígito verificador (por ejemplo, 12.345.678-5)",
+      (valor) => !valor || rutValido(valor)
+    ),
   nombre_fantasia: yup
     .string()
     .required("El nombre de fantasía es requerido")
@@ -41,10 +70,7 @@ export const clienteSchema = yup.object().shape({
     .required("El correo del representante es requerido")
     .email("El correo del representante debe tener un formato válido")
     .max(255, "El correo no puede exceder 255 caracteres"),
-  telefono_representante: yup
-    .string()
-    .required("El teléfono del representante es requerido")
-    .max(50, "El teléfono del representante no puede exceder 50 caracteres"),
+  telefono_representante: telefono("teléfono del representante"),
   relacion_representante: yup
     .string()
     .required("La relación del representante es requerida")
@@ -70,10 +96,7 @@ export const clienteSchema = yup.object().shape({
     .required("El sitio web es requerido")
     .url("El sitio web debe ser una URL válida")
     .max(255, "El sitio web no puede exceder 255 caracteres"),
-  telefono_corporativo: yup
-    .string()
-    .required("El teléfono corporativo es requerido")
-    .max(50, "El teléfono corporativo no puede exceder 50 caracteres"),
+  telefono_corporativo: telefono("teléfono corporativo"),
   nombre_banco: yup
     .string()
     .required("El nombre del banco es requerido")
@@ -93,11 +116,10 @@ export const clienteSchema = yup.object().shape({
   dia_pago: yup
     .string()
     .required("El día de pago es requerido")
-    .test("is-valid-day", "El día de pago debe estar entre 1 y 31", (value) => {
-      if (!value) return false;
-      const day = parseInt(value, 10);
-      return !isNaN(day) && day >= 1 && day <= 31;
-    }),
+    .max(10, "El día de pago no puede exceder 10 caracteres")
+    .test("dia-del-mes", "El día de pago debe ser un número entre 1 y 31", (valor) =>
+      !valor || (/^\d{1,2}$/.test(valor.trim()) && Number(valor) >= 1 && Number(valor) <= 31)
+    ),
   moneda: yup
     .string()
     .required("La moneda es requerida")

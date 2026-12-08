@@ -290,6 +290,7 @@ describe("Acceso de la persona invitada (sin cuenta)", () => {
     expect(ver.status).toBe(200);
     expect(ver.headers["content-type"]).toMatch(/application\/pdf/);
     expect(ver.headers["content-disposition"]).toMatch(/^inline; filename="/);
+    expect(ver.headers["x-content-type-options"]).toBe("nosniff");
 
     const descargar = await documento(tokenVer, documentos[0].id, "descargar");
     expect(descargar.status).toBe(403);
@@ -311,7 +312,7 @@ describe("Acceso de la persona invitada (sin cuenta)", () => {
     await pool.query("DELETE FROM documentos_contrato WHERE id = $1", [rows[0].id]);
     expect(res.status).toBe(200);
     expect(res.headers["content-disposition"]).toBe(
-      `attachment; filename="informe _a_o__final_.pdf"; filename*=UTF-8''${encodeURIComponent("informe _año__final_.pdf")}`
+      `attachment; filename="informe _a_o__final.pdf"; filename*=UTF-8''${encodeURIComponent("informe _año__final.pdf")}`
     );
   });
 
@@ -347,6 +348,23 @@ describe("Acceso de la persona invitada (sin cuenta)", () => {
     const res = await acceder(token);
     expect(res.status).toBe(404);
     expect(res.body).toEqual(GENERICO);
+  });
+
+  test("RF-4: si el cliente del contrato se eliminó (lógicamente), la invitación deja de funcionar", async () => {
+    const token = tokenDe(await invitar({ correo: CORREO }));
+    const marcar = (valor) =>
+      pool.query(
+        "UPDATE clientes SET eliminado_en = $1 WHERE id = (SELECT cliente_id FROM contratos WHERE id = $2)",
+        [valor, contratoId]
+      );
+    await marcar(new Date());
+    try {
+      const res = await acceder(token);
+      expect(res.status).toBe(404);
+      expect(res.body).toEqual(GENERICO);
+    } finally {
+      await marcar(null);
+    }
   });
 
   test("Tras 5 intentos fallidos con una invitación responde 429, aun con el correo correcto", async () => {
