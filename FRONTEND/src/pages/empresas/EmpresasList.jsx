@@ -17,7 +17,8 @@ import {
   Chip,
   Avatar,
   Paper,
-  Divider
+  Divider,
+  Alert
 } from '@mui/material'
 import EditIcon from '@mui/icons-material/Edit'
 import BusinessIcon from '@mui/icons-material/Business'
@@ -36,23 +37,53 @@ export default function EmpresasList() {
   const navigate = useNavigate()
   const [form, setForm] = useState({ nombre: '', direccion: '', telefono: '', correo: '' })
 
+  const [errorCarga, setErrorCarga] = useState(null)
+  const [creando, setCreando] = useState(false)
+
   const load = async () => {
-    const { data } = await api.get('/empresas')
-    setItems(data || [])
+    setErrorCarga(null)
+    try {
+      const { data } = await api.get('/empresas')
+      setItems(data || [])
+    } catch (error) {
+      // El interceptor de api.jsx muestra el toast; se deja además un aviso
+      // persistente en la pantalla para que la lista vacía no parezca real.
+      console.error('Error al cargar empresas:', error)
+      setErrorCarga('No se pudo cargar la lista de empresas. Inténtalo nuevamente.')
+    }
   }
-  useEffect(() => { load() }, []) // eslint-disable-line
+  useEffect(() => { void load() }, [])
 
   const onCreate = async () => {
     if (role !== 'administrador') return
-    await api.post('/empresas', form)
-    toast.success('Empresa creada')
-    setForm({ nombre: '', direccion: '', telefono: '', correo: '' })
-    load()
+    setCreando(true)
+    try {
+      await api.post('/empresas', form)
+      toast.success('Empresa creada')
+      setForm({ nombre: '', direccion: '', telefono: '', correo: '' })
+      await load()
+    } catch (error) {
+      // El interceptor ya informó el motivo con un toast; se conserva el
+      // formulario para que el usuario pueda corregir y reintentar.
+      console.error('Error al crear empresa:', error)
+    } finally {
+      setCreando(false)
+    }
   }
 
   return (
     <Stack spacing={3}>
       <PageHeader title="Empresas" />
+
+      {errorCarga && (
+        <Alert
+          severity="error"
+          role="alert"
+          action={<Button color="inherit" size="small" onClick={() => { void load() }}>Reintentar</Button>}
+        >
+          {errorCarga}
+        </Alert>
+      )}
       
       {/* Card informativa */}
       <Card sx={{ 
@@ -122,6 +153,7 @@ export default function EmpresasList() {
               <Button 
                 variant="contained" 
                 onClick={onCreate}
+                disabled={creando}
                 startIcon={<AddBusinessIcon />}
                 sx={{ 
                   minWidth: 150,

@@ -29,7 +29,6 @@ import { useAuth } from "../../hooks/useAuth";
 export default function ContratosTabList({
   items,
   onDelete,
-  onLoad,
   loading = false,
 }) {
   const navigate = useNavigate();

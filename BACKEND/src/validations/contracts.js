@@ -6,7 +6,7 @@ const createContractSchema = yup.object().shape({
     .required("El ID del cliente es requerido")
     .test("is-number", "El ID del cliente debe ser un número válido", (value) => {
       const num = Number(value);
-      return !isNaN(num) && Number.isInteger(num) && num > 0;
+      return !Number.isNaN(num) && Number.isInteger(num) && num > 0;
     })
     .transform((value) => (value ? Number(value) : null)),
   titulo: yup
@@ -44,7 +44,7 @@ const updateContractSchema = yup.object().shape({
     .test("is-number", "El ID del cliente debe ser un número válido", (value) => {
       if (value === undefined || value === null || value === "") return true;
       const num = Number(value);
-      return !isNaN(num) && Number.isInteger(num) && num > 0;
+      return !Number.isNaN(num) && Number.isInteger(num) && num > 0;
     })
     .transform((value) => (value && value !== "" ? Number(value) : undefined))
     .optional(),

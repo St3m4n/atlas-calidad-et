@@ -17,7 +17,6 @@ export function RequireAdmin({ children }) {
 export function RequireAdminOrOwnUser({ children }) {
   const { role, user } = useAuth()
   const { id } = useParams()
-  const location = useLocation()
   
   // Si es administrador, permitir acceso
   if (role === 'administrador') return children

@@ -3,7 +3,7 @@ import { Formik, Form, Field, ErrorMessage } from "formik";
 import { api } from "../../lib/api.jsx";
 import { useNavigate, Link } from "react-router-dom";
 import { toast } from "sonner";
-import bgRegistro from "../../assets/bg-registro.jpg";
+import FondoAutenticacion from "../../components/FondoAutenticacion";
 import { registerUserSchema, registerEmpresaSchema } from "../../validations/auth";
 import { REGLA_CONTRASENA } from "../../validations/contrasena";
 import { Autocomplete, TextField } from "@mui/material";
@@ -53,10 +53,7 @@ export default function Register() {
 
   return (
     <div className="min-h-screen w-full flex flex-col md:flex-row relative overflow-hidden p-0">
-      <div
-        className="fixed inset-0 w-full h-full bg-cover bg-center bg-no-repeat -z-10"
-        style={{ backgroundImage: `url(${bgRegistro})` }}
-      ></div>
+      <FondoAutenticacion />
 
       <div className="w-full md:w-6/12 min-h-screen relative z-10 bg-white flex items-center justify-center shadow-lg overflow-y-auto">
         <div className="px-8 py-8 md:py-4 w-full max-w-2xl my-auto">

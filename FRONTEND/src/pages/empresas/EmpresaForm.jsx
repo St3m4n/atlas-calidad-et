@@ -38,8 +38,8 @@ export default function EmpresaForm() {
       try {
         await api.put(`/empresas/${id}`, values)
         toast.success('Información de la empresa actualizada')
-      } catch (error) {
-        // El error ya se maneja en el interceptor
+      } catch {
+        // El error ya se maneja en el interceptor (toast con el motivo)
       } finally {
         setLoading(false)
       }
@@ -48,20 +48,20 @@ export default function EmpresaForm() {
 
   useEffect(() => {
     if (!id) return
-    ;(async () => {
-      try {
-        const { data } = await api.get(`/empresas/${id}`)
-        const empresaData = {
-          nombre: data.nombre || '',
-          direccion: data.direccion || '',
-          telefono: data.telefono || '',
-          correo: data.correo || ''
-        }
-        formik.setValues(empresaData)
-      } catch (error) {
-        toast.error('Error al cargar empresa')
-      }
-    })()
+    const cargarEmpresa = async () => {
+      const { data } = await api.get(`/empresas/${id}`)
+      await formik.setValues({
+        nombre: data.nombre || '',
+        direccion: data.direccion || '',
+        telefono: data.telefono || '',
+        correo: data.correo || ''
+      })
+    }
+    cargarEmpresa().catch((error) => {
+      console.error('Error al cargar empresa:', error)
+      toast.error('Error al cargar empresa')
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id])
 
   return (
