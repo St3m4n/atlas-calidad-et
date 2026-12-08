@@ -1,5 +1,5 @@
-# Etapa 1: Construcción
-FROM node:20 AS builder
+# Etapa 1: Construcción (Node 24 LTS; Node 20 quedó sin soporte el 30-04-2026)
+FROM node:24 AS builder
 
 WORKDIR /app
 
