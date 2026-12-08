@@ -4,7 +4,8 @@
 import http from "k6/http";
 import { check, sleep } from "k6";
 
-const BASE_URL = __ENV.BASE_URL || "http://localhost:4451";
+// NFR-SEG-1: la API se llama por HTTPS a través de nginx (ruta /api del sitio)
+const BASE_URL = __ENV.BASE_URL || "https://localhost:3351/api";
 const PERFIL = __ENV.PERFIL || "humo";
 
 const perfiles = {
@@ -22,6 +23,8 @@ const perfiles = {
 };
 
 export const options = {
+  // El certificado del entorno Docker es autofirmado (en producción no hace falta)
+  insecureSkipTLSVerify: true,
   stages: perfiles[PERFIL],
   thresholds: {
     // NFR-PERF-1: operaciones simples bajo 300 ms (95 % de las peticiones)
