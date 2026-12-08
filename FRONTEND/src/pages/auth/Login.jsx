@@ -7,6 +7,7 @@ import Logo from "../../assets/logo.svg";
 import LogoDuoc from "../../assets/logo-duoc.svg";
 import HelpIcon from "@mui/icons-material/Help";
 import {
+  Alert,
   Box,
   Dialog,
   DialogTitle,
@@ -22,7 +23,8 @@ import {
   Paper,
   Typography,
 } from "@mui/material";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { CLAVE_AVISO_SESION } from "../../lib/api";
 
 export default function Login() {
   const { register, handleSubmit } = useForm({
@@ -31,6 +33,11 @@ export default function Login() {
   const { login, loading } = useAuth();
   const [openDialog, setOpenDialog] = useState(false);
   const navigate = useNavigate();
+  // RF-1.2: si la sesión expiró o se cerró en otro lado, se explica al llegar al login
+  const [avisoSesion] = useState(() => sessionStorage.getItem(CLAVE_AVISO_SESION));
+  useEffect(() => {
+    if (avisoSesion) sessionStorage.removeItem(CLAVE_AVISO_SESION);
+  }, [avisoSesion]);
 
   const onSubmit = async (values) => {
     try {
@@ -77,6 +84,11 @@ export default function Login() {
           <h2 className="font-bold text-4xl text-center mb-6 text-primary">
             Iniciar Sesión
           </h2>
+          {avisoSesion && (
+            <Alert severity="info" role="status" data-testid="aviso-sesion" sx={{ mb: 3 }}>
+              {avisoSesion}
+            </Alert>
+          )}
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
             <div>
               <label
