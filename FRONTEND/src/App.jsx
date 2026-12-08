@@ -12,7 +12,7 @@ import ClienteForm from "./pages/clientes/ClienteForm";
 import ContratosList from "./pages/contratos/ContratosList";
 import ContratoForm from "./pages/contratos/ContratoForm";
 import ContratoDetalle from "./pages/contratos/ContratoDetalle";
-import ContratoCompartido from "./pages/contratos/ContratoCompartido";
+import InvitacionAcceso from "./pages/contratos/InvitacionAcceso";
 import AuditoriaList from "./pages/auditoria/AuditoriaList";
 import Home from "./pages/Home";
 
@@ -27,7 +27,7 @@ export default function App() {
       <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/registro" element={<Register />} />
-      <Route path="/contratos/compartido/:token" element={<ContratoCompartido />} />
+      <Route path="/invitacion/:token" element={<InvitacionAcceso />} />
       <Route
         element={
           <RequireAuth>
