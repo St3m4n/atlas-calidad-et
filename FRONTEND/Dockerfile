@@ -3,7 +3,9 @@ FROM node:24 AS builder
 
 WORKDIR /app
 
-ARG VITE_API_URL=http://localhost:4000
+# NFR-SEG-1: el sitio llama a la API por la ruta relativa /api del mismo origen
+# HTTPS; nginx la reenvía a atlas-backend-et (ver nginx/default.conf.template)
+ARG VITE_API_URL=/api
 
 COPY package*.json ./
 
@@ -22,11 +24,23 @@ ENV VITE_API_URL=${VITE_API_URL}
 RUN npm run build
 
 # Etapa 2: Producción
-FROM nginx:1.29-alpine
+# nginx sin privilegios (SonarQube docker:S6471): la imagen nginx-unprivileged
+# corre como el usuario nginx (UID 101) y escucha en puertos mayores a 1024.
+FROM nginxinc/nginx-unprivileged:1.29-alpine
+
+# Puerto HTTPS publicado en el equipo anfitrión (para redirigir HTTP -> HTTPS)
+# y dirección interna de la API; docker-compose.yml los entrega al encender
+ENV PUERTO_HTTPS_PUBLICO=443 \
+    API_UPSTREAM=atlas-backend-et:4000
 
 COPY --from=builder /app/dist /usr/share/nginx/html
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
+COPY nginx/cabeceras-seguridad.conf /etc/nginx/snippets/cabeceras-seguridad.conf
 
-EXPOSE 80
+# El certificado y su clave NO van en la imagen: los genera el servicio
+# atlas-certificados en un volumen que se monta en /etc/nginx/certs
+USER nginx
+
+EXPOSE 8080 8443
 
 CMD ["nginx", "-g", "daemon off;"]

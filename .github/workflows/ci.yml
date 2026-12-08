@@ -135,7 +135,8 @@ jobs:
       - name: Esperar a que el frontend responda
         run: |
           for _ in $(seq 1 30); do
-            curl -sf http://localhost:3351 > /dev/null && exit 0
+            # NFR-SEG-1: Atlas responde solo por HTTPS (certificado autofirmado: -k)
+            curl -skf https://localhost:3351 > /dev/null && exit 0
             sleep 2
           done
           echo "El frontend no respondió a tiempo" && exit 1
@@ -185,10 +186,10 @@ jobs:
           sudo install -d -m 755 -o 1000 -g 1000 zap
           docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" \
             ghcr.io/zaproxy/zaproxy:stable \
-            zap-baseline.py -t http://localhost:3351 -r zap-web.html -I
+            zap-baseline.py -t https://localhost:3351 -r zap-web.html -I
           docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" \
             ghcr.io/zaproxy/zaproxy:stable \
-            zap-api-scan.py -t http://localhost:4451/openapi.json -f openapi -r zap-api.html -I
+            zap-api-scan.py -t https://localhost:3351/api/openapi.json -f openapi -r zap-api.html -I
 
       - name: Guardar reportes de ZAP
         if: always()
@@ -241,7 +242,7 @@ jobs:
           context: ./FRONTEND
           push: true
           build-args: |
-            VITE_API_URL=http://localhost:4451
+            VITE_API_URL=/api
           tags: |
             ghcr.io/${{ env.OWNER }}/atlas-frontend:latest
             ghcr.io/${{ env.OWNER }}/atlas-frontend:${{ github.sha }}
