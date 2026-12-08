@@ -72,11 +72,16 @@ describe("DEF-005 Datos que la base de datos rechaza responden 400 o 409, no 500
     sinDetalleInterno(res);
   });
 
-  test("Eliminar un cliente que tiene contratos -> 409 y el cliente se mantiene", async () => {
+  // RF-4: antes el borrado físico chocaba con la llave foránea de contratos (409).
+  // Con la eliminación lógica el cliente se marca como eliminado y ni él ni sus
+  // contratos se borran de la base de datos.
+  test("Eliminar un cliente que tiene contratos -> 200 (eliminación lógica) y nada se borra de la base", async () => {
     const res = await request(app).delete(`/clientes/${cliente.id}`).set(conToken(token));
-    expect(res.status).toBe(409);
+    expect(res.status).toBe(200);
     sinDetalleInterno(res);
-    const sigue = await request(app).get(`/clientes/${cliente.id}`).set(conToken(token));
-    expect(sigue.status).toBe(200);
+    const fila = await pool.query("SELECT eliminado_en FROM clientes WHERE id = $1", [cliente.id]);
+    expect(fila.rows[0].eliminado_en).not.toBeNull();
+    const contrato = await pool.query("SELECT id FROM contratos WHERE id = $1", [contratoId]);
+    expect(contrato.rows).toHaveLength(1);
   });
 });

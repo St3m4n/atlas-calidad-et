@@ -70,6 +70,8 @@ services:
       # R-01: sin JWT_SECRET en el archivo .env ni docker compose ni la API arrancan
       # (antes se usaba una clave por defecto que aparece en el propio repositorio)
       - JWT_SECRET=${JWT_SECRET:?Falta JWT_SECRET en el archivo .env (ver .env.example)}
+      # NFR-SEG-3: clave de cifrado del RUT y los datos bancarios de los clientes
+      - DATA_ENCRYPTION_KEY=${DATA_ENCRYPTION_KEY:?Falta DATA_ENCRYPTION_KEY en el archivo .env (ver .env.example)}
       - FRONTEND_URL=https://localhost:${PORT_FRONTEND:-3351}
       # La API queda detrás de un proxy (nginx): toma la IP real del cliente de
       # X-Forwarded-For para los límites de peticiones
@@ -78,6 +80,14 @@ services:
       # "carga" de k6 (200 personas desde un mismo equipo) se debe subir el primero
       - LIMITE_PETICIONES_POR_MINUTO=${LIMITE_PETICIONES_POR_MINUTO:-1000}
       - LIMITE_LOGIN_FALLIDOS=${LIMITE_LOGIN_FALLIDOS:-5}
+      - LIMITE_INVITACION_FALLIDOS=${LIMITE_INVITACION_FALLIDOS:-10}
+      # Correo de las invitaciones (opcional; sin SMTP_HOST se muestra el enlace para copiarlo)
+      - SMTP_HOST=${SMTP_HOST:-}
+      - SMTP_PORT=${SMTP_PORT:-587}
+      - SMTP_SECURE=${SMTP_SECURE:-false}
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASS=${SMTP_PASS:-}
+      - SMTP_FROM=${SMTP_FROM:-}
     # NFR-SEG-1: la API ya no se publica en claro al equipo anfitrión. Solo se
     # llega a ella por HTTPS a través de nginx: https://localhost:${PORT_FRONTEND}/api/
     expose:

@@ -57,8 +57,8 @@ api.interceptors.request.use(
       url.includes("/empresas") &&
       config.method?.toLowerCase() === "post" &&
       !token;
-    // Rutas públicas de contratos compartidos
-    const isPublicContract = url.includes("/public/contratos");
+    // Rutas públicas de invitaciones (la persona invitada no tiene sesión)
+    const isPublicContract = url.includes("/public/invitaciones");
 
     // Si no es login, registro ni ruta pública, agregar el token si existe
     if (!isLogin && !isRegister && !isPublicContract && token) {

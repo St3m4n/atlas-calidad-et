@@ -26,7 +26,7 @@ const token = firmarToken({
   rolNombre: "administrador",
 });
 
-const CLAVE = { password: "clave-r04" };
+const INVITADO = { token: "a".repeat(43), correo: "invitado-r04@prueba.cl" };
 const USUARIO = { nombre_usuario: "usuario_r04", contrasena_hash: "Clave-R04-Segura", correo: "usuario-r04@prueba.cl" };
 const EMPRESA = { nombre: "Empresa R04", correo: "empresa-r04@prueba.cl" };
 const CONTRATO = { cliente_id: 1, titulo: "Contrato R04", fecha_inicio: "2026-01-01", fecha_fin: "2026-12-31" };
@@ -49,9 +49,9 @@ const RUTAS = [
   ["get", "/contratos/1/file", undefined, 1],
   ["delete", "/contratos/1/file/1"],
   ["delete", "/contratos/1"],
-  ["post", "/contratos/1/share", CLAVE],
-  ["get", "/contratos/1/share"],
-  ["delete", "/contratos/1/share"],
+  ["post", "/contratos/1/invitaciones", { correo: "invitado-r04@prueba.cl" }, 1],
+  ["get", "/contratos/1/invitaciones", undefined, 1],
+  ["delete", "/contratos/1/invitaciones/1", undefined, 1],
   ["post", "/empresa-usuarios", { usuario_id: 2, rol_id: 2 }],
   ["get", "/empresa-usuarios"],
   ["put", "/empresa-usuarios/1", { empresa_id: 1, usuario_id: 2, rol_id: 2 }],
@@ -63,9 +63,8 @@ const RUTAS = [
   ["put", "/empresas/1", EMPRESA],
   ["delete", "/empresas/1"],
   ["get", "/metricas"],
-  ["post", "/public/contratos/token-r04/verify", CLAVE],
-  ["post", "/public/contratos/token-r04/files", CLAVE],
-  ["post", "/public/contratos/token-r04/file/1", CLAVE],
+  ["post", "/public/invitaciones/acceso", INVITADO],
+  ["post", "/public/invitaciones/documentos/1", INVITADO],
   ["post", "/roles", { nombre: "Rol R04" }],
   ["get", "/roles"],
   ["put", "/roles/1", { nombre: "Rol R04 editado" }],

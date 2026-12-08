@@ -46,9 +46,13 @@ export default function ClientesList() {
   const onDelete = useCallback(
     async (id) => {
       if (role !== "administrador") return;
-      await api.delete(`/clientes/${id}`);
-      toast.success("Cliente eliminado");
-      load();
+      try {
+        await api.delete(`/clientes/${id}`);
+        toast.success("Cliente eliminado");
+        await load();
+      } catch {
+        // El error ya lo muestra el interceptor de la API
+      }
     },
     [role, load]
   );

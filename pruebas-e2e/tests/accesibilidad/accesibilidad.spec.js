@@ -7,8 +7,11 @@ const { test, expect } = require("@playwright/test");
 const AxeBuilder = require("@axe-core/playwright").default;
 const { iniciarSesion } = require("../apoyo");
 
-const paginasPublicas = ["/login", "/registro"];
-const paginasConSesion = ["/home", "/clientes", "/clientes/nuevo", "/contratos", "/usuarios", "/auditoria"];
+// /invitacion/... es la página pública de la persona invitada (ERS v2.0, 2.2); con un
+// código cualquiera muestra el formulario para confirmar el correo
+const paginasPublicas = ["/login", "/registro", "/invitacion/codigo-de-prueba-para-accesibilidad"];
+// /contratos/1 incluye la sección "Invitaciones" del detalle del contrato
+const paginasConSesion = ["/home", "/clientes", "/clientes/nuevo", "/contratos", "/contratos/1", "/usuarios", "/auditoria"];
 
 async function revisar(page, ruta) {
   const resultado = await new AxeBuilder({ page })

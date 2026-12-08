@@ -1,20 +1,29 @@
 const express = require("express");
 const multer = require("multer");
-const crypto = require("crypto");
 const { pool } = require("../db");
 const { responderError } = require("../middleware/errores");
 const { listarDeLaEmpresa } = require("../utils/listados");
 const validate = require("../middleware/validate");
 const { requireAuth, requireAdmin } = require("../middleware/auth");
 const { createContractSchema, updateContractSchema } = require("../validations/contracts");
-const { hashContrasena } = require("../utils/contrasenas");
+const { filtroTiposArchivo, validarArchivosSubidos, cabecerasDescarga } = require("../utils/tiposArchivo");
 
 const router = express.Router();
 const storage = multer.memoryStorage();
-const upload = multer({ storage, limits: { fileSize: 10 * 1024 * 1024 } }); // 10MB por archivo
+// Límites explícitos de subida (Sonar javascript:S5693, revisado): 10 MB por archivo
+// y máximo 10 archivos por solicitud, los mismos que valida el frontend e informa
+// middleware/errores.js. Sonar sugiere 8 MB, pero 10 MB es el tamaño acordado para
+// los documentos de contrato; el peor caso (100 MB en memoria) queda acotado y la
+// ruta exige sesión y pasa por el limitador de solicitudes.
+// RF-5.2: fileFilter deja pasar solo PDF, DOC, DOCX, PPT, PPTX, JPG y PNG (la firma
+// del contenido se revisa después en validarArchivosSubidos). defParamCharset utf8:
+// los navegadores envían el nombre en UTF-8 (con latin1, el valor por defecto de
+// multer, "presentación.ppt" se guardaba mal).
+const opcionesSubida = { fileFilter: filtroTiposArchivo, defParamCharset: "utf8" };
+const upload = multer({ storage, limits: { fileSize: 10 * 1024 * 1024, files: 10 }, ...opcionesSubida }); // NOSONAR
 
 // DEF-05: crear un contrato exige sesión, y el cliente debe ser de la empresa del usuario
-router.post("/", requireAuth, upload.array("files", 10), validate(createContractSchema), async (req, res) => {
+router.post("/", requireAuth, upload.array("files", 10), validarArchivosSubidos, validate(createContractSchema), async (req, res) => {
   const {
     cliente_id,
     titulo,
@@ -25,7 +34,7 @@ router.post("/", requireAuth, upload.array("files", 10), validate(createContract
   try {
     const clientIdNum = Number(cliente_id);
     const clienteDeLaEmpresa = await pool.query(
-      "SELECT 1 FROM clientes WHERE id = $1 AND empresa_id = $2",
+      "SELECT 1 FROM clientes WHERE id = $1 AND empresa_id = $2 AND eliminado_en IS NULL",
       [clientIdNum, req.authUser.empresaId]
     );
     if (clienteDeLaEmpresa.rows.length === 0) {
@@ -77,7 +86,7 @@ router.get("/", requireAuth, listarDeLaEmpresa("Error al listar contratos", `
         cl.nombre AS cliente_nombre
       FROM contratos c
       INNER JOIN clientes cl ON cl.id = c.cliente_id
-      WHERE cl.empresa_id = $1
+      WHERE cl.empresa_id = $1 AND cl.eliminado_en IS NULL
       ORDER BY c.id DESC
     `));
 
@@ -96,7 +105,7 @@ router.get("/estados", requireAuth, async (req, res) => {
       `SELECT c.id, c.cliente_id, c.titulo, c.descripcion, c.fecha_inicio, c.fecha_fin, c.created_at
        FROM contratos c
        INNER JOIN clientes cl ON cl.id = c.cliente_id
-       WHERE cl.empresa_id = $1 
+       WHERE cl.empresa_id = $1 AND cl.eliminado_en IS NULL 
          AND c.fecha_fin >= $2 
          AND c.fecha_fin <= $3
        ORDER BY c.fecha_fin ASC
@@ -108,7 +117,7 @@ router.get("/estados", requireAuth, async (req, res) => {
       `SELECT c.id, c.cliente_id, c.titulo, c.descripcion, c.fecha_inicio, c.fecha_fin, c.created_at
        FROM contratos c
        INNER JOIN clientes cl ON cl.id = c.cliente_id
-       WHERE cl.empresa_id = $1 
+       WHERE cl.empresa_id = $1 AND cl.eliminado_en IS NULL 
          AND c.fecha_fin < $2
        ORDER BY c.fecha_fin DESC
        LIMIT 3`,
@@ -158,7 +167,7 @@ router.get("/dashboard", requireAuth, async (req, res) => {
     const totalUsuarios = Number.parseInt(totalUsuariosResult.rows[0].total, 10);
 
     const totalClientesResult = await pool.query(
-      "SELECT COUNT(*) as total FROM clientes WHERE empresa_id = $1",
+      "SELECT COUNT(*) as total FROM clientes WHERE empresa_id = $1 AND eliminado_en IS NULL",
       [empresaId]
     );
     const totalClientes = Number.parseInt(totalClientesResult.rows[0].total, 10);
@@ -167,7 +176,7 @@ router.get("/dashboard", requireAuth, async (req, res) => {
       `SELECT COUNT(*) as total 
        FROM contratos c
        INNER JOIN clientes cl ON cl.id = c.cliente_id
-       WHERE cl.empresa_id = $1 
+       WHERE cl.empresa_id = $1 AND cl.eliminado_en IS NULL 
          AND c.fecha_fin >= $2 
          AND c.fecha_fin <= $3`,
       [empresaId, hoyFormateado, fecha7DiasFormateada]
@@ -178,7 +187,7 @@ router.get("/dashboard", requireAuth, async (req, res) => {
       `SELECT COUNT(*) as total 
        FROM contratos c
        INNER JOIN clientes cl ON cl.id = c.cliente_id
-       WHERE cl.empresa_id = $1 
+       WHERE cl.empresa_id = $1 AND cl.eliminado_en IS NULL 
          AND c.fecha_fin >= $2 
          AND c.fecha_fin <= $3`,
       [empresaId, hoyFormateado, fecha15DiasFormateada]
@@ -189,7 +198,7 @@ router.get("/dashboard", requireAuth, async (req, res) => {
       `SELECT COUNT(*) as total 
        FROM contratos c
        INNER JOIN clientes cl ON cl.id = c.cliente_id
-       WHERE cl.empresa_id = $1 
+       WHERE cl.empresa_id = $1 AND cl.eliminado_en IS NULL 
          AND c.fecha_fin >= $2 
          AND c.fecha_fin <= $3`,
       [empresaId, hoyFormateado, fecha30DiasFormateada]
@@ -216,7 +225,7 @@ router.get("/:id", requireAuth, async (req, res) => {
       `SELECT c.id, c.cliente_id, c.titulo, c.descripcion, c.fecha_inicio, c.fecha_fin, c.created_at
        FROM contratos c
        INNER JOIN clientes cl ON cl.id = c.cliente_id
-       WHERE c.id = $1 AND cl.empresa_id = $2`,
+       WHERE c.id = $1 AND cl.empresa_id = $2 AND cl.eliminado_en IS NULL`,
       [req.params.id, req.authUser.empresaId]
     );
     if (result.rows.length === 0)
@@ -227,7 +236,7 @@ router.get("/:id", requireAuth, async (req, res) => {
   }
 });
 
-router.put("/:id", requireAuth, upload.array("files", 10), validate(updateContractSchema), async (req, res) => {
+router.put("/:id", requireAuth, upload.array("files", 10), validarArchivosSubidos, validate(updateContractSchema), async (req, res) => {
   try {
     const authUser = req.authUser;
 
@@ -238,7 +247,7 @@ router.put("/:id", requireAuth, upload.array("files", 10), validate(updateContra
       `SELECT c.id, c.cliente_id, c.titulo
        FROM contratos c
        INNER JOIN clientes cl ON cl.id = c.cliente_id
-       WHERE c.id = $1 AND cl.empresa_id = $2`,
+       WHERE c.id = $1 AND cl.empresa_id = $2 AND cl.eliminado_en IS NULL`,
       [contratoId, empresaId]
     );
 
@@ -257,6 +266,14 @@ router.put("/:id", requireAuth, upload.array("files", 10), validate(updateContra
     let paramIndex = 1;
 
     if (cliente_id !== undefined) {
+      // RF-4: el contrato solo se puede pasar a un cliente vigente de la misma empresa
+      const clienteNuevo = await pool.query(
+        "SELECT 1 FROM clientes WHERE id = $1 AND empresa_id = $2 AND eliminado_en IS NULL",
+        [Number(cliente_id), empresaId]
+      );
+      if (clienteNuevo.rows.length === 0) {
+        return res.status(404).json({ error: "Cliente no encontrado" });
+      }
       updates.push(`cliente_id = $${paramIndex}`);
       values.push(Number(cliente_id));
       paramIndex++;
@@ -353,7 +370,7 @@ async function contratoDeMiEmpresa(req, res, next) {
     const result = await pool.query(
       `SELECT c.id FROM contratos c
        INNER JOIN clientes cl ON cl.id = c.cliente_id
-       WHERE c.id = $1 AND cl.empresa_id = $2`,
+       WHERE c.id = $1 AND cl.empresa_id = $2 AND cl.eliminado_en IS NULL`,
       [req.params.id, req.authUser.empresaId]
     );
     if (result.rows.length === 0) return noEncontrado();
@@ -394,8 +411,8 @@ function descargarDocumento(consulta, parametros) {
           `DOCUMENTOS_DESCARGAR: descargó el documento "${nombreArchivo}" del contrato ID ${req.params.id}`,
         ]
       );
-      res.setHeader("Content-Type", "application/pdf");
-      res.setHeader("Content-Disposition", `inline; filename="${nombreArchivo}"`);
+      // RF-5.2: tipo según el archivo, nosniff y nombre saneado (utils/tiposArchivo.js)
+      cabecerasDescarga(res, nombreArchivo, buffer);
       res.send(buffer);
     } catch (err) {
       return responderError(res, err, "Error al obtener archivo");
@@ -439,7 +456,7 @@ router.delete("/:id/file/:fileId", requireAuth, async (req, res) => {
       `SELECT c.id
        FROM contratos c
        INNER JOIN clientes cl ON cl.id = c.cliente_id
-       WHERE c.id = $1 AND cl.empresa_id = $2`,
+       WHERE c.id = $1 AND cl.empresa_id = $2 AND cl.eliminado_en IS NULL`,
       [contratoId, empresaId]
     );
 
@@ -490,7 +507,7 @@ router.delete("/:id", requireAdmin, async (req, res) => {
     const propio = await pool.query(
       `SELECT c.id FROM contratos c
        JOIN clientes cl ON cl.id = c.cliente_id
-       WHERE c.id = $1 AND cl.empresa_id = $2`,
+       WHERE c.id = $1 AND cl.empresa_id = $2 AND cl.eliminado_en IS NULL`,
       [req.params.id, authUser.empresaId]
     );
     if (propio.rows.length === 0)
@@ -515,154 +532,9 @@ router.delete("/:id", requireAdmin, async (req, res) => {
   }
 });
 
-// Endpoint para generar/compartir enlace con contraseña
-router.post("/:id/share", requireAuth, async (req, res) => {
-  try {
-    const authUser = req.authUser;
-
-    const empresaId = authUser.empresaId;
-    const contratoId = req.params.id;
-    const { password } = req.body;
-
-    if (!password || password.length < 4) {
-      return res.status(400).json({
-        error: "Contraseña inválida",
-        glosa: "La contraseña debe tener al menos 4 caracteres",
-      });
-    }
-
-    // Verificar que el contrato pertenece a la empresa del usuario
-    const contratoCheck = await pool.query(
-      `SELECT c.id, c.titulo
-       FROM contratos c
-       INNER JOIN clientes cl ON cl.id = c.cliente_id
-       WHERE c.id = $1 AND cl.empresa_id = $2`,
-      [contratoId, empresaId]
-    );
-
-    if (contratoCheck.rows.length === 0) {
-      return res.status(404).json({
-        error: "No encontrado",
-        glosa: "Contrato no encontrado o no pertenece a tu empresa",
-      });
-    }
-
-    // Generar token único
-    const shareToken = crypto.randomBytes(32).toString("hex");
-
-    // R-08 / DEF-006: la contraseña del enlace se guarda con hash bcrypt
-    // (antes quedaba en texto plano en la columna share_password_hash)
-    await pool.query(
-      `UPDATE contratos 
-       SET share_token = $1, share_password_hash = $2, share_enabled = true
-       WHERE id = $3`,
-      [shareToken, await hashContrasena(password), contratoId]
-    );
-
-    await pool.query(
-      "INSERT INTO auditoria (usuario_id, accion) VALUES ($1, $2)",
-      [
-        authUser?.nombreUsuario || null,
-        `CONTRATOS_COMPARTIR: generó enlace compartido para contrato ID ${contratoId}`,
-      ]
-    );
-
-    const baseUrl = process.env.FRONTEND_URL || "http://localhost:5173";
-    const shareUrl = `${baseUrl}/contratos/compartido/${shareToken}`;
-
-    res.json({
-      shareUrl,
-      shareToken,
-      message: "Enlace compartido generado exitosamente",
-    });
-  } catch (err) {
-    return responderError(res, err, "Error al generar enlace compartido");
-  }
-});
-
-// Endpoint para desactivar compartir
-router.delete("/:id/share", requireAuth, async (req, res) => {
-  try {
-    const authUser = req.authUser;
-
-    const empresaId = authUser.empresaId;
-    const contratoId = req.params.id;
-
-    // Verificar que el contrato pertenece a la empresa del usuario
-    const contratoCheck = await pool.query(
-      `SELECT c.id
-       FROM contratos c
-       INNER JOIN clientes cl ON cl.id = c.cliente_id
-       WHERE c.id = $1 AND cl.empresa_id = $2`,
-      [contratoId, empresaId]
-    );
-
-    if (contratoCheck.rows.length === 0) {
-      return res.status(404).json({
-        error: "No encontrado",
-        glosa: "Contrato no encontrado o no pertenece a tu empresa",
-      });
-    }
-
-    await pool.query(
-      `UPDATE contratos 
-       SET share_token = NULL, share_password_hash = NULL, share_enabled = false
-       WHERE id = $1`,
-      [contratoId]
-    );
-
-    await pool.query(
-      "INSERT INTO auditoria (usuario_id, accion) VALUES ($1, $2)",
-      [
-        authUser?.nombreUsuario || null,
-        `CONTRATOS_COMPARTIR: desactivó enlace compartido para contrato ID ${contratoId}`,
-      ]
-    );
-
-    res.json({ message: "Enlace compartido desactivado" });
-  } catch (err) {
-    return responderError(res, err, "Error al desactivar enlace compartido");
-  }
-});
-
-// Endpoint para obtener información del enlace compartido (solo para el dueño)
-router.get("/:id/share", requireAuth, async (req, res) => {
-  try {
-    const authUser = req.authUser;
-
-    const empresaId = authUser.empresaId;
-    const contratoId = req.params.id;
-
-    // Verificar que el contrato pertenece a la empresa del usuario
-    const contratoCheck = await pool.query(
-      `SELECT c.id, c.share_token, c.share_enabled
-       FROM contratos c
-       INNER JOIN clientes cl ON cl.id = c.cliente_id
-       WHERE c.id = $1 AND cl.empresa_id = $2`,
-      [contratoId, empresaId]
-    );
-
-    if (contratoCheck.rows.length === 0) {
-      return res.status(404).json({
-        error: "No encontrado",
-        glosa: "Contrato no encontrado o no pertenece a tu empresa",
-      });
-    }
-
-    const contrato = contratoCheck.rows[0];
-    const baseUrl = process.env.FRONTEND_URL || "http://localhost:5173";
-    const shareUrl = contrato.share_token
-      ? `${baseUrl}/contratos/compartido/${contrato.share_token}`
-      : null;
-
-    res.json({
-      shareEnabled: contrato.share_enabled || false,
-      shareToken: contrato.share_token,
-      shareUrl,
-    });
-  } catch (err) {
-    return responderError(res, err, "Error al obtener información de compartir");
-  }
-});
+// ERS v2.0, sección 2.2: los documentos del contrato se comparten mediante
+// invitaciones (routes/invitaciones.js). Reemplazan al enlace con contraseña del
+// ERS v1 (RF-5.5: POST, GET y DELETE /contratos/:id/share), que se retiró.
+router.use("/:id/invitaciones", requireAuth, contratoDeMiEmpresa, require("./invitaciones"));
 
 module.exports = router;
