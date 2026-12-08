@@ -1,5 +1,6 @@
 const { Pool } = require("pg");
-require("dotenv").config();
+// dotenv 17+ escribe un aviso en consola al cargar; quiet lo desactiva
+require("dotenv").config({ quiet: true });
 
 // La conexión SIEMPRE viene de una variable de entorno.
 // Nunca se escribe una contraseña dentro del código.
