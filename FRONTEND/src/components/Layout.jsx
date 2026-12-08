@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import {
   AppBar,
   Avatar,
@@ -269,7 +269,17 @@ export default function Layout() {
       >
         {pantallaChica && <Toolbar />}
         <Container sx={{ py: 3 }}>
-          <Outlet />
+          {/* Las páginas se cargan con React.lazy: el aviso de carga queda dentro
+              del contenido para no ocultar el menú lateral al navegar. */}
+          <Suspense
+            fallback={
+              <div role="status" aria-live="polite" className="py-10 text-center text-gray-600">
+                Cargando…
+              </div>
+            }
+          >
+            <Outlet />
+          </Suspense>
         </Container>
       </Box>
     </Box>

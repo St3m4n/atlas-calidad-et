@@ -1,20 +1,37 @@
+import { lazy, Suspense } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "sonner";
-import Layout from "./components/Layout";
-import UsuariosList from "./pages/usuarios/UsuariosList";
-import UsuarioForm from "./pages/usuarios/UsuarioForm";
-import EmpresaForm from "./pages/empresas/EmpresaForm";
 import { RequireAuth, RequireAdmin, RequireAdminOrOwnUser } from "./components/RoleGuard";
 import Login from "./pages/auth/Login";
-import Register from "./pages/auth/Register";
-import ClientesList from "./pages/clientes/ClientesList";
-import ClienteForm from "./pages/clientes/ClienteForm";
-import ContratosList from "./pages/contratos/ContratosList";
-import ContratoForm from "./pages/contratos/ContratoForm";
-import ContratoDetalle from "./pages/contratos/ContratoDetalle";
-import InvitacionAcceso from "./pages/contratos/InvitacionAcceso";
-import AuditoriaList from "./pages/auditoria/AuditoriaList";
-import Home from "./pages/Home";
+
+// OBS-02: cada pantalla se descarga solo cuando se visita (code splitting).
+// /login queda en el paquete inicial porque es la primera pantalla que ve el
+// usuario; el resto se carga bajo demanda con React.lazy.
+const Layout = lazy(() => import("./components/Layout"));
+const Register = lazy(() => import("./pages/auth/Register"));
+const Home = lazy(() => import("./pages/Home"));
+const UsuariosList = lazy(() => import("./pages/usuarios/UsuariosList"));
+const UsuarioForm = lazy(() => import("./pages/usuarios/UsuarioForm"));
+const EmpresaForm = lazy(() => import("./pages/empresas/EmpresaForm"));
+const ClientesList = lazy(() => import("./pages/clientes/ClientesList"));
+const ClienteForm = lazy(() => import("./pages/clientes/ClienteForm"));
+const ContratosList = lazy(() => import("./pages/contratos/ContratosList"));
+const ContratoForm = lazy(() => import("./pages/contratos/ContratoForm"));
+const ContratoDetalle = lazy(() => import("./pages/contratos/ContratoDetalle"));
+const InvitacionAcceso = lazy(() => import("./pages/contratos/InvitacionAcceso"));
+const AuditoriaList = lazy(() => import("./pages/auditoria/AuditoriaList"));
+
+function CargandoPagina() {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="min-h-[40vh] flex items-center justify-center text-gray-600"
+    >
+      Cargando…
+    </div>
+  );
+}
 
 export default function App() {
   return (
@@ -24,6 +41,7 @@ export default function App() {
         richColors 
         closeButton 
       />
+      <Suspense fallback={<CargandoPagina />}>
       <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/registro" element={<Register />} />
@@ -58,6 +76,7 @@ export default function App() {
       </Route>
       <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>
+      </Suspense>
     </>
   );
 }

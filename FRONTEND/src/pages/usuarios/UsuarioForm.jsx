@@ -85,25 +85,24 @@ export default function UsuarioForm() {
 
   useEffect(() => {
     if (!id) return;
-    (async () => {
-      try {
-        // Cargar roles disponibles
-        const rolesResponse = await api.get("/roles");
-        setRoles(rolesResponse.data || []);
-        
-        // Cargar información del usuario
-        const { data } = await api.get(`/usuarios/${id}`);
-        const usuarioData = {
-          nombre_usuario: data.nombre_usuario || "",
-          correo: data.correo || "",
-          rol_id: data.rol_id || "",
-        };
-        setEsUnicoAdministrador(data.es_unico_administrador || false);
-        usuarioFormik.setValues(usuarioData);
-      } catch {
-        toast.error("Error al cargar usuario");
-      }
-    })();
+    const cargarUsuario = async () => {
+      // Cargar roles disponibles
+      const rolesResponse = await api.get("/roles");
+      setRoles(rolesResponse.data || []);
+
+      // Cargar información del usuario
+      const { data } = await api.get(`/usuarios/${id}`);
+      setEsUnicoAdministrador(data.es_unico_administrador || false);
+      await usuarioFormik.setValues({
+        nombre_usuario: data.nombre_usuario || "",
+        correo: data.correo || "",
+        rol_id: data.rol_id || "",
+      });
+    };
+    cargarUsuario().catch((error) => {
+      console.error("Error al cargar usuario:", error);
+      toast.error("Error al cargar usuario");
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 

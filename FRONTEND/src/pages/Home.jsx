@@ -46,35 +46,47 @@ export default function Home() {
   const empresaId = user.empresaId; // Mockup ID de empresa
   const usuarioId = user.usuarioId; // Mockup ID de usuario
 
-  useEffect(() => {
-    const fetchMetricas = async () => {
-      try {
-        setLoading(true);
-        const { data } = await api.get("/metricas");
+  const [errorCarga, setErrorCarga] = useState(null);
 
-        // Adaptar la estructura de respuesta
-        if (data) {
-          setMetricas(
-            data.metricas || {
-              totalUsuarios: 0,
-              totalClientes: 0,
-              contratos7Dias: 0,
-              contratos15Dias: 0,
-              contratos30Dias: 0,
-            }
-          );
-          setContratosProximosAVencer(data.contratosProximosAVencer || []);
-          setContratosVencidos(data.contratosVencidos || []);
-        }
-      } catch (error) {
-        // El error ya se maneja en el interceptor de api.jsx
-        console.error("Error al cargar métricas:", error);
-      } finally {
-        setLoading(false);
+  const fetchMetricas = async () => {
+    setLoading(true);
+    setErrorCarga(null);
+    try {
+      const { data } = await api.get("/metricas");
+
+      // Adaptar la estructura de respuesta
+      if (data) {
+        setMetricas(
+          data.metricas || {
+            totalUsuarios: 0,
+            totalClientes: 0,
+            contratos7Dias: 0,
+            contratos15Dias: 0,
+            contratos30Dias: 0,
+          }
+        );
+        setContratosProximosAVencer(data.contratosProximosAVencer || []);
+        setContratosVencidos(data.contratosVencidos || []);
       }
-    };
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    fetchMetricas();
+  const cargarMetricas = () => {
+    // El interceptor de api.jsx ya muestra el toast; aquí se deja un estado
+    // de error visible en la pantalla con opción de reintentar.
+    fetchMetricas().catch((error) => {
+      console.error("Error al cargar métricas:", error);
+      setErrorCarga(
+        "No se pudieron cargar las métricas. Revisa tu conexión e inténtalo nuevamente."
+      );
+    });
+  };
+
+  useEffect(() => {
+    cargarMetricas();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleTabChange = (event, newValue) => {
@@ -102,6 +114,20 @@ export default function Home() {
 
   return (
     <Stack spacing={3}>
+      {errorCarga && (
+        <Alert
+          severity="error"
+          role="alert"
+          data-testid="home-error-metricas"
+          action={
+            <Button color="inherit" size="small" onClick={cargarMetricas}>
+              Reintentar
+            </Button>
+          }
+        >
+          {errorCarga}
+        </Alert>
+      )}
       <div className="flex flex-row gap-4">
         <div className="flex flex-col pt-1">
           <Typography variant="h4" color="primary">
