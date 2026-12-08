@@ -233,14 +233,18 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # Los paquetes atlas-backend y atlas-frontend de GHCR pertenecen al repositorio
+      # de la tercera entrega (atlas-calidad): el GITHUB_TOKEN de este repositorio no
+      # puede escribir en ellos (permission_denied: write_package). Este repositorio
+      # publica sus propios paquetes, que GitHub enlaza a él al crearlos.
       - name: Construir y publicar imagen del backend
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ./BACKEND
           push: true
           tags: |
-            ghcr.io/${{ env.OWNER }}/atlas-backend:latest
-            ghcr.io/${{ env.OWNER }}/atlas-backend:${{ github.sha }}
+            ghcr.io/${{ env.OWNER }}/atlas-et-backend:latest
+            ghcr.io/${{ env.OWNER }}/atlas-et-backend:${{ github.sha }}
 
       - name: Construir y publicar imagen del frontend
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -250,5 +254,5 @@ jobs:
           build-args: |
             VITE_API_URL=/api
           tags: |
-            ghcr.io/${{ env.OWNER }}/atlas-frontend:latest
-            ghcr.io/${{ env.OWNER }}/atlas-frontend:${{ github.sha }}
+            ghcr.io/${{ env.OWNER }}/atlas-et-frontend:latest
+            ghcr.io/${{ env.OWNER }}/atlas-et-frontend:${{ github.sha }}

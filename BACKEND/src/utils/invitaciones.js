@@ -37,8 +37,16 @@ function estadoInvitacion(invitacion, ahora = new Date()) {
   return "pendiente";
 }
 
+// Quita las barras finales sin expresión regular (Sonar S8786: /\/+$/ puede
+// retroceder de forma super-lineal con entradas largas)
+function sinBarrasFinales(texto) {
+  let fin = texto.length;
+  while (fin > 0 && texto[fin - 1] === "/") fin--;
+  return texto.slice(0, fin);
+}
+
 function enlaceInvitacion(token) {
-  const base = (process.env.FRONTEND_URL || "https://localhost:3351").replace(/\/+$/, "");
+  const base = sinBarrasFinales(process.env.FRONTEND_URL || "https://localhost:3351");
   return `${base}/invitacion/${token}`;
 }
 
