@@ -1,14 +1,35 @@
-import { useEffect, useMemo, useState } from "react";
-import { api, setAuthToken } from "../lib/api";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  api,
+  setAuthToken,
+  guardarSesion,
+  cerrarSesionEnApi,
+  CLAVES_SESION,
+  EVENTO_SESION,
+} from "../lib/api";
 import { AuthContext } from "./authContextInstance";
 import { jwtDecode } from "jwt-decode";
 
+// Datos del usuario a partir del token de acceso (el token trae empresa y rol)
+function usuarioDesdeToken(token, nombreUsuario) {
+  let decodedToken = null;
+  try {
+    decodedToken = jwtDecode(token);
+  } catch (error) {
+    console.error("Error al decodificar JWT:", error);
+  }
+  return {
+    nombre_usuario: nombreUsuario ?? decodedToken?.nombreUsuario,
+    ...(decodedToken || {}),
+  };
+}
+
 export default function AuthProvider({ children }) {
   const [token, setToken] = useState(
-    () => localStorage.getItem("token") || null
+    () => localStorage.getItem(CLAVES_SESION.token) || null
   );
   const [user, setUser] = useState(() => {
-    const u = localStorage.getItem("user");
+    const u = localStorage.getItem(CLAVES_SESION.user);
     return u ? JSON.parse(u) : null;
   });
   const [loading, setLoading] = useState(false);
@@ -26,50 +47,52 @@ export default function AuthProvider({ children }) {
     setAuthToken(token);
   }, [token]);
 
-  const login = async ({ nombre_usuario, password }) => {
+  const aplicarToken = useCallback((nuevoToken, nombreUsuario) => {
+    const userData = usuarioDesdeToken(nuevoToken, nombreUsuario);
+    setToken(nuevoToken);
+    setUser(userData);
+    localStorage.setItem(CLAVES_SESION.user, JSON.stringify(userData));
+  }, []);
+
+  // api.jsx avisa cuando renovó el token (refresh) o cuando la sesión terminó
+  // (refresh rechazado): así las rutas protegidas vuelven al login
+  useEffect(() => {
+    const alCambiarSesion = (evento) => {
+      if (evento.detail?.tipo === "renovada") {
+        aplicarToken(evento.detail.token);
+      } else {
+        setToken(null);
+        setUser(null);
+      }
+    };
+    window.addEventListener(EVENTO_SESION, alCambiarSesion);
+    return () => window.removeEventListener(EVENTO_SESION, alCambiarSesion);
+  }, [aplicarToken]);
+
+  const login = useCallback(async ({ nombre_usuario, password }) => {
     setLoading(true);
     try {
       const { data } = await api.post("/autenticacion/login", {
         nombre_usuario,
         password,
       });
-      const newToken = data?.token;
-      setToken(newToken);
-      localStorage.setItem("token", newToken);
-      setAuthToken(newToken);
-
-      // Decodificar el token JWT usando jwt-decode
-      let decodedToken = null;
-      try {
-        decodedToken = jwtDecode(newToken);
-      } catch (error) {
-        console.error("Error al decodificar JWT:", error);
-      }
-
-      // Crear objeto user con nombre_usuario y todo el contenido descifrado del token
-      const userData = {
-        nombre_usuario,
-        ...(decodedToken || {}),
-      };
-
-      setUser(userData);
-      localStorage.setItem("user", JSON.stringify(userData));
+      guardarSesion(data);
+      aplicarToken(data?.token, nombre_usuario);
     } finally {
       setLoading(false);
     }
-  };
+  }, [aplicarToken]);
 
-  const logout = () => {
+  // RF-1.2: el cierre de sesión revoca la sesión en la API, no solo en el navegador
+  const logout = useCallback(async () => {
+    await cerrarSesionEnApi();
     setToken(null);
     setUser(null);
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    // No eliminamos "role" porque ya no se guarda en localStorage
-  };
+  }, []);
 
   const value = useMemo(
     () => ({ token, user, role, loading, login, logout }),
-    [token, user, role, loading]
+    [token, user, role, loading, login, logout]
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

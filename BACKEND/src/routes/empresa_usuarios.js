@@ -4,6 +4,7 @@ const { responderError } = require("../middleware/errores");
 const { listarDeLaEmpresa } = require("../utils/listados");
 const validate = require("../middleware/validate");
 const { requireAuth, requireAdmin } = require("../middleware/auth");
+const { revocarSesionesYAuditar } = require("../utils/sesiones");
 const {
   createEmpresaUsuarioSchema,
   updateEmpresaUsuarioSchema,
@@ -134,6 +135,13 @@ router.delete("/:id", requireAdmin, async (req, res) => {
     );
     if (result.rows.length === 0)
       return res.status(404).json({ error: "No encontrado" });
+
+    // RF-1.2: quien sale de la empresa pierde de inmediato sus sesiones abiertas
+    await revocarSesionesYAuditar({
+      usuarioId: result.rows[0].usuario_id,
+      motivo: "SALIDA_DE_LA_EMPRESA",
+      autor: authUser.nombreUsuario,
+    });
 
     await pool.query(
       "INSERT INTO auditoria (usuario_id, accion) VALUES ($1, $2)",

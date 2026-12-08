@@ -9,7 +9,11 @@ const app = require("../../src/app");
 const { pool } = require("../../src/db");
 const { firmarToken } = require("../../src/middleware/auth");
 
+const sesiones = require("../../src/utils/sesiones");
+
+// RF-1.2: el token lleva su sesión (sid); la sesión se da por abierta en cada prueba
 const tokenAdmin = firmarToken({
+  sid: 1,
   usuarioId: 1,
   nombreUsuario: "admin",
   empresaUsuarioId: 1,
@@ -21,6 +25,7 @@ const conToken = { Authorization: `Bearer ${tokenAdmin}` };
 
 const USUARIO_ADMIN = { id: 5, nombre_usuario: "otro_admin", correo: "otro@prueba.cl", rol_id: 1 };
 
+beforeEach(() => jest.spyOn(sesiones, "sesionVigente").mockResolvedValue(true));
 afterEach(() => jest.restoreAllMocks());
 afterAll(() => pool.end());
 

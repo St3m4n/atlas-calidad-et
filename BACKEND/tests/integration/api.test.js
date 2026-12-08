@@ -18,12 +18,14 @@ afterAll(async () => {
 });
 
 describe("RF-1 Autenticación", () => {
-  test("Credenciales correctas -> 200 y entrega un token", async () => {
+  // RF-1.2 / 3.1.2: además del token de acceso entrega un refresh token
+  test("Credenciales correctas -> 200 y entrega token de acceso y refresh token", async () => {
     const res = await request(app)
       .post("/autenticacion/login")
       .send({ nombre_usuario: "admin", password: "admin" });
     expect(res.status).toBe(200);
     expect(res.body.token).toBeDefined();
+    expect(res.body.refreshToken).toBeDefined();
   });
 
   test("Contraseña incorrecta -> 401", async () => {

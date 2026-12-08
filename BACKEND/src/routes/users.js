@@ -6,6 +6,7 @@ const validate = require("../middleware/validate");
 const { requireAuth, requireAdmin } = require("../middleware/auth");
 const { createUserSchema, updateUserSchema } = require("../validations/users");
 const { hashContrasena } = require("../utils/contrasenas");
+const { revocarSesionesYAuditar } = require("../utils/sesiones");
 
 const router = express.Router();
 
@@ -183,6 +184,18 @@ router.put("/:id", requireAuth, puedeEditarUsuario, validate(updateUserSchema), 
       }
     }
 
+    // RF-1.2: un cambio de contraseña cierra las demás sesiones abiertas de ese
+    // usuario (si alguien conocía la clave anterior, pierde el acceso al instante).
+    // Si la persona cambia su propia clave, conserva la sesión desde la que lo hizo.
+    if (contrasena_hash !== undefined) {
+      await revocarSesionesYAuditar({
+        usuarioId: req.params.id,
+        motivo: "CAMBIO_CONTRASENA",
+        autor: authUser.nombreUsuario,
+        exceptoSesionId: Number(authUser.usuarioId) === Number(req.params.id) ? authUser.sid : null,
+      });
+    }
+
     // Obtener datos actualizados del usuario
     const usuarioResult = await pool.query(
       `SELECT 
@@ -213,7 +226,9 @@ router.put("/:id", requireAuth, puedeEditarUsuario, validate(updateUserSchema), 
   }
 });
 
-// DEF-02: solo un administrador puede eliminar, y solo usuarios de su empresa
+// DEF-02: solo un administrador puede eliminar, y solo usuarios de su empresa.
+// RF-1.2: sus sesiones se borran con él (ON DELETE CASCADE en la tabla sesiones),
+// así que sus tokens dejan de servir de inmediato.
 router.delete("/:id", requireAdmin, async (req, res) => {
   try {
     const authUser = req.authUser;

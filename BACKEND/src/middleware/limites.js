@@ -4,6 +4,7 @@
 // entorno, por ejemplo para el perfil "carga" de k6, que simula 200 personas
 // desde un mismo equipo.
 const { ipKeyGenerator } = require("express-rate-limit");
+const { ALERTAS, ipDe, registrarAuditoria } = require("../utils/auditoria");
 const { hashToken } = require("../utils/invitaciones");
 
 const UN_MINUTO = 60 * 1000;
@@ -32,6 +33,20 @@ function opcionesLimiteGeneral() {
 // tras 5 intentos fallidos por IP y nombre de usuario. Antes eran 20, valor tomado de
 // OWASP ASVS V2.2.1 (máximo 100 por hora), pero el ERS v2.0 fija 5 intentos.
 // Los inicios de sesión correctos no se cuentan.
+// Alerta de seguridad BLOQUEO_LOGIN: se registra una vez, en el primer intento
+// rechazado de cada bloqueo (los siguientes rechazos no repiten la alerta).
+async function responderBloqueoLogin(req, res, next, opciones) {
+  const { used, limit } = req.rateLimit || {};
+  if (used === limit + 1) {
+    const usuario = String(req.body?.nombre_usuario || "");
+    await registrarAuditoria(
+      usuario,
+      `${ALERTAS.BLOQUEO_LOGIN}: ${limit} intentos fallidos; inicio de sesión bloqueado 15 minutos (IP ${ipDe(req)})`
+    );
+  }
+  res.status(opciones.statusCode).json(opciones.message);
+}
+
 function opcionesLimiteLogin() {
   return {
     windowMs: QUINCE_MINUTOS,
@@ -47,6 +62,7 @@ function opcionesLimiteLogin() {
       error: "Demasiados intentos",
       glosa: "Demasiados intentos fallidos de inicio de sesión. Espera 15 minutos y vuelve a intentarlo",
     },
+    handler: responderBloqueoLogin,
   };
 }
 
