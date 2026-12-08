@@ -68,6 +68,9 @@ jobs:
           clave="$(openssl rand -hex 32)"
           echo "::add-mask::$clave"
           echo "JWT_SECRET=$clave" >> "$GITHUB_ENV"
+          clave_datos="$(openssl rand -hex 32)"
+          echo "::add-mask::$clave_datos"
+          echo "DATA_ENCRYPTION_KEY=$clave_datos" >> "$GITHUB_ENV"
 
       - name: Encender la base de datos de pruebas
         run: docker compose up -d --wait atlas-postgres-et
@@ -121,6 +124,9 @@ jobs:
           clave="$(openssl rand -hex 32)"
           echo "::add-mask::$clave"
           echo "JWT_SECRET=$clave" >> "$GITHUB_ENV"
+          clave_datos="$(openssl rand -hex 32)"
+          echo "::add-mask::$clave_datos"
+          echo "DATA_ENCRYPTION_KEY=$clave_datos" >> "$GITHUB_ENV"
 
       - name: Construir y encender Atlas completo con Docker
         run: docker compose up -d --build --wait

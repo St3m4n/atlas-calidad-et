@@ -37,6 +37,8 @@ services:
       # R-01: sin JWT_SECRET en el archivo .env ni docker compose ni la API arrancan
       # (antes se usaba una clave por defecto que aparece en el propio repositorio)
       - JWT_SECRET=${JWT_SECRET:?Falta JWT_SECRET en el archivo .env (ver .env.example)}
+      # NFR-SEG-3: clave de cifrado del RUT y los datos bancarios de los clientes
+      - DATA_ENCRYPTION_KEY=${DATA_ENCRYPTION_KEY:?Falta DATA_ENCRYPTION_KEY en el archivo .env (ver .env.example)}
       - FRONTEND_URL=http://localhost:${PORT_FRONTEND:-3351}
       # Límites de peticiones (BACKEND/src/middleware/limites.js); para el perfil
       # "carga" de k6 (200 personas desde un mismo equipo) se debe subir el primero
