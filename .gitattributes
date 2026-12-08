@@ -1,0 +1,5 @@
+# Los scripts y SQL que se ejecutan dentro de contenedores Linux deben quedar con LF
+*.sh text eol=lf
+*.sql text eol=lf
+Dockerfile text eol=lf
+*.conf text eol=lf
