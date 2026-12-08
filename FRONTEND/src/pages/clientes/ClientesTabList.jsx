@@ -1,4 +1,4 @@
-import { useMemo, useState, useCallback } from "react";
+import { useMemo, useState, useCallback, useRef } from "react";
 import {
   CardContent,
   IconButton,
@@ -29,6 +29,7 @@ export default function ClientesTabList({ items, onDelete, onLoad, loading = fal
   const navigate = useNavigate();
   const [openDeleteDialog, setOpenDeleteDialog] = useState(false);
   const [clienteToDelete, setClienteToDelete] = useState(null);
+  const botonCancelar = useRef(null);
 
   const handleDeleteClick = useCallback((id, nombreCliente) => {
     setClienteToDelete({ id, nombreCliente });
@@ -311,33 +312,43 @@ export default function ClientesTabList({ items, onDelete, onLoad, loading = fal
           },
         }}
       />
-      {/* Modal de confirmación de eliminación */}
+      {/* RF-4: confirmación antes de la eliminación lógica. El foco inicial queda en
+          «Cancelar» para que un Enter accidental no elimine al cliente. */}
       <Dialog
         open={openDeleteDialog}
         onClose={handleDeleteCancel}
-        aria-labelledby="alert-dialog-title"
-        aria-describedby="alert-dialog-description"
+        aria-labelledby="dialogo-eliminar-cliente-titulo"
+        aria-describedby="dialogo-eliminar-cliente-descripcion"
+        data-testid="dialogo-eliminar-cliente"
+        slotProps={{ transition: { onEntered: () => botonCancelar.current?.focus() } }}
       >
-        <DialogTitle id="alert-dialog-title">Confirmar eliminación</DialogTitle>
+        <DialogTitle id="dialogo-eliminar-cliente-titulo">
+          ¿Eliminar al cliente {clienteToDelete?.nombreCliente}?
+        </DialogTitle>
         <DialogContent>
-          <DialogContentText id="alert-dialog-description">
-            ¿Estás seguro de que deseas eliminar al cliente{" "}
-            <strong>{clienteToDelete?.nombreCliente}</strong>? Esta acción no se
-            puede deshacer.
+          <DialogContentText id="dialogo-eliminar-cliente-descripcion" sx={{ fontSize: "1rem", color: "text.primary" }}>
+            El cliente <strong>{clienteToDelete?.nombreCliente}</strong> y sus
+            contratos dejarán de mostrarse en Atlas. Sus datos no se borran:
+            quedan guardados con la fecha y el usuario que lo eliminó, y la
+            acción se registra en la auditoría.
           </DialogContentText>
         </DialogContent>
         <DialogActions>
-          <Button onClick={handleDeleteCancel} color="inherit" data-testid="button-cliente-eliminar-cancelar">
+          <Button
+            onClick={handleDeleteCancel}
+            variant="outlined"
+            ref={botonCancelar}
+            data-testid="button-cliente-eliminar-cancelar"
+          >
             Cancelar
           </Button>
           <Button
             onClick={handleDeleteConfirm}
             color="error"
             variant="contained"
-            autoFocus
             data-testid="button-cliente-eliminar-confirmar"
           >
-            Eliminar
+            Sí, eliminar cliente
           </Button>
         </DialogActions>
       </Dialog>
