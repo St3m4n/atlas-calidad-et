@@ -622,128 +622,89 @@
         }
       }
     },
-    "/contratos/{id}/share": {
+    "/contratos/{id}/invitaciones": {
       "post": {
-        "summary": "Generar enlace compartido para contrato",
-        "description": "Genera un enlace compartido con contraseña para acceder al contrato de forma pública. La contraseña debe tener al menos 4 caracteres.",
+        "summary": "Invitar a una persona a los documentos del contrato",
+        "description": "ERS v2.0 (2.2). Solo administrador (RB-4/RB-5) y contrato de su empresa (RB-2). Crea una invitación para un correo con permiso 'ver' o 'descargar' y vigencia de 1 a 30 días (7 por defecto). El token del enlace se guarda solo como hash SHA-256 y se entrega una única vez en 'enlace'. Si hay SMTP configurado se envía por correo. Queda en auditoría como INVITACION_CREAR.",
         "security": [{ "bearerAuth": [] }],
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "schema": { "type": "integer" },
-            "required": true
-          }
-        ],
+        "parameters": [{ "in": "path", "name": "id", "schema": { "type": "integer" }, "required": true }],
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "password": {
-                    "type": "string",
-                    "minLength": 4,
-                    "description": "Contraseña para acceder al contrato compartido (mínimo 4 caracteres)"
-                  }
-                },
-                "required": ["password"]
-              }
+              "schema": { "$ref": "#/components/schemas/InvitacionCrear" }
             }
           }
         },
         "responses": {
-          "200": {
-            "description": "Enlace compartido generado",
+          "201": {
+            "description": "Invitación creada; el enlace solo se muestra en esta respuesta",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "shareUrl": { "type": "string", "format": "uri" },
-                    "shareToken": { "type": "string" },
-                    "message": { "type": "string" }
+                    "invitacion": { "$ref": "#/components/schemas/Invitacion" },
+                    "enlace": { "type": "string", "format": "uri", "example": "http://localhost:3351/invitacion/<token>" },
+                    "correo_enviado": { "type": "boolean" },
+                    "mensaje": { "type": "string" }
                   }
                 }
               }
             }
           },
-          "400": { "description": "Contraseña inválida" },
+          "400": { "description": "Datos no válidos (correo, permiso o días de vigencia)" },
           "401": { "description": "No autorizado" },
-          "404": {
-            "description": "Contrato no encontrado o no pertenece a tu empresa"
-          }
-        }
-      },
-      "delete": {
-        "summary": "Desactivar enlace compartido",
-        "description": "Desactiva el enlace compartido de un contrato.",
-        "security": [{ "bearerAuth": [] }],
-        "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "schema": { "type": "integer" },
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Enlace desactivado",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "message": { "type": "string" }
-                  }
-                }
-              }
-            }
-          },
-          "401": { "description": "No autorizado" },
-          "404": {
-            "description": "Contrato no encontrado o no pertenece a tu empresa"
-          }
+          "403": { "description": "Solo un administrador puede invitar" },
+          "404": { "description": "Contrato no encontrado o de otra empresa" }
         }
       },
       "get": {
-        "summary": "Obtener información del enlace compartido",
-        "description": "Obtiene la información del enlace compartido de un contrato (solo para el dueño del contrato).",
+        "summary": "Listar las invitaciones del contrato",
+        "description": "Administrador y editor. Devuelve cada invitación con su estado (pendiente, aceptada, vencida o revocada), sin el token ni su hash.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "in": "path", "name": "id", "schema": { "type": "integer" }, "required": true }],
+        "responses": {
+          "200": {
+            "description": "Invitaciones del contrato",
+            "content": {
+              "application/json": {
+                "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Invitacion" } }
+              }
+            }
+          },
+          "401": { "description": "No autorizado" },
+          "404": { "description": "Contrato no encontrado o de otra empresa" }
+        }
+      }
+    },
+    "/contratos/{id}/invitaciones/{invitacionId}": {
+      "delete": {
+        "summary": "Revocar una invitación",
+        "description": "Solo administrador. El enlace deja de funcionar de inmediato. Queda en auditoría como INVITACION_REVOCAR.",
         "security": [{ "bearerAuth": [] }],
         "parameters": [
-          {
-            "in": "path",
-            "name": "id",
-            "schema": { "type": "integer" },
-            "required": true
-          }
+          { "in": "path", "name": "id", "schema": { "type": "integer" }, "required": true },
+          { "in": "path", "name": "invitacionId", "schema": { "type": "integer" }, "required": true }
         ],
         "responses": {
           "200": {
-            "description": "Información del enlace compartido",
+            "description": "Invitación revocada",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "shareEnabled": { "type": "boolean" },
-                    "shareToken": { "type": "string", "nullable": true },
-                    "shareUrl": {
-                      "type": "string",
-                      "format": "uri",
-                      "nullable": true
-                    }
+                    "invitacion": { "$ref": "#/components/schemas/Invitacion" },
+                    "mensaje": { "type": "string" }
                   }
                 }
               }
             }
           },
           "401": { "description": "No autorizado" },
-          "404": {
-            "description": "Contrato no encontrado o no pertenece a tu empresa"
-          }
+          "403": { "description": "Solo un administrador puede revocar" },
+          "404": { "description": "Invitación no encontrada, de otro contrato o ya revocada" }
         }
       }
     },
@@ -1050,155 +1011,132 @@
         }
       }
     },
-    "/public/contratos/{token}/verify": {
+    "/public/invitaciones/acceso": {
       "post": {
-        "summary": "Verificar contraseña de contrato compartido",
-        "description": "Endpoint público para verificar la contraseña y obtener información básica de un contrato compartido.",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "token",
-            "schema": { "type": "string" },
-            "required": true,
-            "description": "Token del contrato compartido"
-          }
-        ],
+        "summary": "Abrir una invitación (persona invitada, sin cuenta)",
+        "description": "Público. El token del enlace y el correo de la persona invitada van en el cuerpo (no en la URL). Si la invitación existe, no está vencida ni revocada y el correo coincide (sin importar mayúsculas), entrega el contrato y la lista de documentos. Cualquier otro caso responde el mismo 404 genérico. Límite: 10 intentos fallidos cada 15 minutos por IP e invitación (429). Queda en auditoría como INVITACION_ACCESO (o INVITACION_ACCESO_RECHAZADO).",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "password": {
-                    "type": "string",
-                    "description": "Contraseña del contrato compartido"
-                  }
-                },
-                "required": ["password"]
-              }
+              "schema": { "$ref": "#/components/schemas/InvitacionAcceso" }
             }
           }
         },
         "responses": {
           "200": {
-            "description": "Contraseña verificada correctamente",
+            "description": "Contrato y documentos",
             "content": {
               "application/json": {
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "id": { "type": "integer" },
-                    "titulo": { "type": "string" },
-                    "descripcion": { "type": "string", "nullable": true },
-                    "fecha_inicio": { "type": "string", "format": "date" },
-                    "fecha_fin": { "type": "string", "format": "date" },
-                    "cliente_nombre": { "type": "string" },
-                    "verified": { "type": "boolean" }
-                  }
-                }
-              }
-            }
-          },
-          "400": { "description": "Contraseña requerida" },
-          "401": { "description": "Contraseña incorrecta" },
-          "403": { "description": "Enlace desactivado" },
-          "404": { "description": "Contrato no encontrado" }
-        }
-      }
-    },
-    "/public/contratos/{token}/files": {
-      "get": {
-        "summary": "Listar archivos de contrato compartido",
-        "description": "Endpoint público para listar los archivos de un contrato compartido. Requiere la contraseña como query parameter.",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "token",
-            "schema": { "type": "string" },
-            "required": true,
-            "description": "Token del contrato compartido"
-          },
-          {
-            "in": "query",
-            "name": "password",
-            "schema": { "type": "string" },
-            "required": true,
-            "description": "Contraseña del contrato compartido"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Lista de archivos",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "id": { "type": "integer" },
-                      "nombre_archivo": { "type": "string" },
-                      "created_at": { "type": "string", "format": "date-time" }
+                    "contrato": {
+                      "type": "object",
+                      "properties": {
+                        "id": { "type": "integer" },
+                        "titulo": { "type": "string" },
+                        "descripcion": { "type": "string", "nullable": true },
+                        "fecha_inicio": { "type": "string", "format": "date" },
+                        "fecha_fin": { "type": "string", "format": "date" },
+                        "cliente_nombre": { "type": "string" }
+                      }
+                    },
+                    "permiso": { "type": "string", "enum": ["ver", "descargar"] },
+                    "vence_en": { "type": "string", "format": "date-time" },
+                    "documentos": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": { "type": "integer" },
+                          "nombre_archivo": { "type": "string" },
+                          "created_at": { "type": "string", "format": "date-time" }
+                        }
+                      }
                     }
                   }
                 }
               }
             }
           },
-          "400": { "description": "Contraseña requerida" },
-          "401": { "description": "Contraseña incorrecta" },
-          "403": { "description": "Enlace desactivado" },
-          "404": { "description": "Contrato no encontrado" }
+          "400": { "description": "Correo con formato no válido" },
+          "404": { "description": "Invitación no válida (mensaje genérico)" },
+          "429": { "description": "Demasiados intentos fallidos" }
         }
       }
     },
-    "/public/contratos/{token}/file/{fileId}": {
-      "get": {
-        "summary": "Descargar archivo de contrato compartido",
-        "description": "Endpoint público para descargar un archivo específico de un contrato compartido. Requiere la contraseña como query parameter.",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "token",
-            "schema": { "type": "string" },
-            "required": true,
-            "description": "Token del contrato compartido"
-          },
-          {
-            "in": "path",
-            "name": "fileId",
-            "schema": { "type": "integer" },
-            "required": true,
-            "description": "ID del archivo"
-          },
-          {
-            "in": "query",
-            "name": "password",
-            "schema": { "type": "string" },
-            "required": true,
-            "description": "Contraseña del contrato compartido"
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Archivo PDF",
-            "content": {
-              "application/pdf": {
-                "schema": { "type": "string", "format": "binary" }
+    "/public/invitaciones/documentos/{documentoId}": {
+      "post": {
+        "summary": "Ver o descargar un documento con una invitación",
+        "description": "Público. Mismas comprobaciones que /public/invitaciones/acceso. modo 'ver' entrega el PDF para mostrarlo (inline); modo 'descargar' (attachment) exige una invitación con permiso 'descargar' (si no, 403). Queda en auditoría como DOCUMENTOS_VER_INVITACION o DOCUMENTOS_DESCARGAR_INVITACION.",
+        "parameters": [{ "in": "path", "name": "documentoId", "schema": { "type": "integer" }, "required": true }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "allOf": [
+                  { "$ref": "#/components/schemas/InvitacionAcceso" },
+                  {
+                    "type": "object",
+                    "properties": { "modo": { "type": "string", "enum": ["ver", "descargar"], "default": "ver" } }
+                  }
+                ]
               }
             }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Documento PDF",
+            "content": { "application/pdf": { "schema": { "type": "string", "format": "binary" } } }
           },
-          "400": { "description": "Contraseña requerida" },
-          "401": { "description": "Contraseña incorrecta" },
-          "403": { "description": "Enlace desactivado" },
-          "404": { "description": "Contrato o archivo no encontrado" }
+          "400": { "description": "Datos no válidos" },
+          "403": { "description": "La invitación solo permite ver" },
+          "404": { "description": "Invitación no válida o documento de otro contrato" },
+          "429": { "description": "Demasiados intentos fallidos" }
         }
       }
     }
   },
   "components": {
     "schemas": {
+      "InvitacionCrear": {
+        "type": "object",
+        "required": ["correo"],
+        "properties": {
+          "correo": { "type": "string", "format": "email", "maxLength": 254 },
+          "permiso": { "type": "string", "enum": ["ver", "descargar"], "default": "ver" },
+          "dias_vigencia": { "type": "integer", "minimum": 1, "maximum": 30, "default": 7 }
+        }
+      },
+      "Invitacion": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "integer" },
+          "contrato_id": { "type": "integer" },
+          "correo": { "type": "string", "format": "email" },
+          "permiso": { "type": "string", "enum": ["ver", "descargar"] },
+          "estado": { "type": "string", "enum": ["pendiente", "aceptada", "vencida", "revocada"] },
+          "vence_en": { "type": "string", "format": "date-time" },
+          "creada_por": { "type": "string" },
+          "creada_en": { "type": "string", "format": "date-time" },
+          "aceptada_en": { "type": "string", "format": "date-time", "nullable": true },
+          "ultimo_acceso_en": { "type": "string", "format": "date-time", "nullable": true },
+          "accesos": { "type": "integer" },
+          "revocada_en": { "type": "string", "format": "date-time", "nullable": true },
+          "revocada_por": { "type": "string", "nullable": true }
+        }
+      },
+      "InvitacionAcceso": {
+        "type": "object",
+        "required": ["token", "correo"],
+        "properties": {
+          "token": { "type": "string", "description": "Código que viene al final del enlace de la invitación" },
+          "correo": { "type": "string", "format": "email" }
+        }
+      },
       "UsuarioCrear": {
         "type": "object",
         "properties": {
