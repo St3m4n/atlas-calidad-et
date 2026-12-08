@@ -12,8 +12,8 @@
     "lighthouse:escritorio": "npx -y lighthouse@12.6.0 https://localhost:3351/login --preset=desktop --output=html --output=json --output-path=./lighthouse/login-escritorio --chrome-flags=\"--headless=new --ignore-certificate-errors\""
   },
   "devDependencies": {
-    "@axe-core/playwright": "^4.10.2",
-    "@playwright/test": "^1.56.1"
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.65.2"
   },
   "private": true
 }

@@ -10,7 +10,7 @@
 //   Content-Disposition con el nombre saneado (sin comillas ni saltos de línea,
 //   que permitían inyectar cabeceras) y en filename* (RFC 5987) para los acentos.
 //
-// Se usa en routes/contracts.js y en routes/public-contracts.js (enlace compartido).
+// Se usa en routes/contracts.js y en routes/invitaciones-publicas.js (invitaciones).
 
 // Firmas de cada familia de archivos (primeros bytes del contenido)
 const FIRMAS = {

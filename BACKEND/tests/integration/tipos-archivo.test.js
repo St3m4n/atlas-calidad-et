@@ -197,20 +197,28 @@ describe("RF-5.2 Nombres de archivo peligrosos en la descarga", () => {
   });
 });
 
-describe("RF-5.2 El enlace compartido también entrega el tipo correcto", () => {
-  test("Descarga pública de una imagen -> image/png, nosniff y nombre saneado", async () => {
-    const creado = await crearContrato([[ARCHIVOS.png, "plano compartido.png"]]);
+describe("RF-5.2 La invitación también entrega el tipo correcto", () => {
+  // ERS v2.0, sección 2.2: los documentos se comparten por invitación (sin cuenta)
+  const CORREO_INVITADO = "invitado.rf52@example.com";
+  const invitarYPedir = async (nombre, permiso, modo) => {
+    const creado = await crearContrato([[ARCHIVOS.png, nombre]]);
     const contratoId = creado.body.id;
-    const compartir = await request(app)
-      .post(`/contratos/${contratoId}/share`)
+    const invitacion = await request(app)
+      .post(`/contratos/${contratoId}/invitaciones`)
       .set(conToken(token))
-      .send({ password: "clave-rf52" });
+      .send({ correo: CORREO_INVITADO, permiso });
+    expect(invitacion.status).toBe(201);
+    const tokenInvitacion = invitacion.body.enlace.split("/invitacion/")[1];
     const [doc] = await documentos(contratoId);
-    const res = await request(app)
-      .post(`/public/contratos/${compartir.body.shareToken}/file/${doc.id}`)
-      .send({ password: "clave-rf52" })
+    return request(app)
+      .post(`/public/invitaciones/documentos/${doc.id}`)
+      .send({ token: tokenInvitacion, correo: CORREO_INVITADO, modo })
       .buffer(true)
       .parse(binario);
+  };
+
+  test("Ver una imagen -> image/png, nosniff y nombre saneado (inline)", async () => {
+    const res = await invitarYPedir("plano compartido.png", "ver", "ver");
     expect(res.status).toBe(200);
     expect(res.headers["content-type"]).toBe("image/png");
     expect(res.headers["x-content-type-options"]).toBe("nosniff");
@@ -218,5 +226,12 @@ describe("RF-5.2 El enlace compartido también entrega el tipo correcto", () => 
       "inline; filename=\"plano compartido.png\"; filename*=UTF-8''plano%20compartido.png"
     );
     expect(res.body.equals(ARCHIVOS.png)).toBe(true);
+  });
+
+  test("Descargar con permiso 'descargar' fuerza attachment aunque el tipo se pueda ver", async () => {
+    const res = await invitarYPedir("plano descarga.png", "descargar", "descargar");
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toBe("image/png");
+    expect(res.headers["content-disposition"]).toMatch(/^attachment; filename="plano descarga.png"/);
   });
 });
