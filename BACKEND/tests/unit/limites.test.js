@@ -6,10 +6,10 @@ const rateLimit = require("express-rate-limit");
 const {
   opcionesLimiteGeneral,
   opcionesLimiteLogin,
-  opcionesLimiteEnlace,
+  opcionesLimiteInvitacion,
 } = require("../../src/middleware/limites");
 
-const variables = ["LIMITE_PETICIONES_POR_MINUTO", "LIMITE_LOGIN_FALLIDOS", "LIMITE_ENLACE_FALLIDOS"];
+const variables = ["LIMITE_PETICIONES_POR_MINUTO", "LIMITE_LOGIN_FALLIDOS", "LIMITE_INVITACION_FALLIDOS"];
 const originales = {};
 
 beforeEach(() => {
@@ -59,15 +59,18 @@ test("El límite de inicio de sesión cuenta por IP y nombre de usuario", () => 
   expect(keyGenerator({ ip: "10.0.0.7", body: {} })).toBe("10.0.0.7:");
 });
 
-test("R-08: el límite del contrato compartido cuenta por IP y enlace (20 cada 15 minutos)", () => {
-  const opciones = opcionesLimiteEnlace();
-  expect(opciones.limit).toBe(20);
+test("Invitaciones: el límite cuenta por IP e invitación (10 cada 15 minutos) sin guardar el token", () => {
+  const opciones = opcionesLimiteInvitacion();
+  expect(opciones.limit).toBe(10);
   expect(opciones.windowMs).toBe(15 * 60 * 1000);
   expect(opciones.skipSuccessfulRequests).toBe(true);
-  expect(opciones.keyGenerator({ ip: "10.0.0.7", params: { token: "abc" } })).toBe("10.0.0.7:abc");
-  expect(opciones.keyGenerator({ ip: "10.0.0.7", params: {} })).toBe("10.0.0.7:");
-  process.env.LIMITE_ENLACE_FALLIDOS = "7";
-  expect(opcionesLimiteEnlace().limit).toBe(7);
+  const clave = opciones.keyGenerator({ ip: "10.0.0.7", body: { token: "abc" } });
+  expect(clave).toMatch(/^10\.0\.0\.7:[0-9a-f]{64}$/);
+  expect(clave).not.toContain("abc");
+  expect(opciones.keyGenerator({ ip: "10.0.0.7", body: { token: "otro" } })).not.toBe(clave);
+  expect(opciones.keyGenerator({ ip: "10.0.0.7" })).toMatch(/^10\.0\.0\.7:/);
+  process.env.LIMITE_INVITACION_FALLIDOS = "7";
+  expect(opcionesLimiteInvitacion().limit).toBe(7);
 });
 
 test("Al superar el límite general la API responde 429 con un mensaje en español", async () => {

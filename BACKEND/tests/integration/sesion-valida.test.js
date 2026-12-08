@@ -103,18 +103,20 @@ describe("R-06 Las modificaciones responden con una sesión válida", () => {
     expect(res.body.titulo).toBe(`Contrato R06 editado ${SUFIJO}`);
   });
 
-  test("Compartir, consultar y desactivar el enlace del contrato -> 200", async () => {
-    const compartir = await request(app)
-      .post(`/contratos/${contratoId}/share`)
+  test("Crear, listar y revocar una invitación del contrato -> 201/200", async () => {
+    const crear = await request(app)
+      .post(`/contratos/${contratoId}/invitaciones`)
       .set(conToken())
-      .send({ password: "clave-r06" });
-    expect(compartir.status).toBe(200);
+      .send({ correo: "invitado-r06@prueba.cl" });
+    expect(crear.status).toBe(201);
 
-    const consulta = await request(app).get(`/contratos/${contratoId}/share`).set(conToken());
-    expect(consulta.status).toBe(200);
+    const lista = await request(app).get(`/contratos/${contratoId}/invitaciones`).set(conToken());
+    expect(lista.status).toBe(200);
 
-    const desactivar = await request(app).delete(`/contratos/${contratoId}/share`).set(conToken());
-    expect(desactivar.status).toBe(200);
+    const revocar = await request(app)
+      .delete(`/contratos/${contratoId}/invitaciones/${crear.body.invitacion.id}`)
+      .set(conToken());
+    expect(revocar.status).toBe(200);
   });
 
   test("DELETE /contratos/:id/file/:fileId -> 200", async () => {

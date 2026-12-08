@@ -18,7 +18,7 @@ const ClienteForm = lazy(() => import("./pages/clientes/ClienteForm"));
 const ContratosList = lazy(() => import("./pages/contratos/ContratosList"));
 const ContratoForm = lazy(() => import("./pages/contratos/ContratoForm"));
 const ContratoDetalle = lazy(() => import("./pages/contratos/ContratoDetalle"));
-const ContratoCompartido = lazy(() => import("./pages/contratos/ContratoCompartido"));
+const InvitacionAcceso = lazy(() => import("./pages/contratos/InvitacionAcceso"));
 const AuditoriaList = lazy(() => import("./pages/auditoria/AuditoriaList"));
 
 function CargandoPagina() {
@@ -45,7 +45,7 @@ export default function App() {
       <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/registro" element={<Register />} />
-      <Route path="/contratos/compartido/:token" element={<ContratoCompartido />} />
+      <Route path="/invitacion/:token" element={<InvitacionAcceso />} />
       <Route
         element={
           <RequireAuth>

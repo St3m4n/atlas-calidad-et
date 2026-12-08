@@ -39,15 +39,12 @@ export default function ContratosTabCreate({ onSuccess, onLoad }) {
   const [previewUrl, setPreviewUrl] = useState(null);
   const [previewFileName, setPreviewFileName] = useState("");
 
+  // S9383: la promesa de carga queda manejada con catch
   useEffect(() => {
-    (async () => {
-      try {
-        const { data } = await api.get("/clientes");
-        setClientes(data || []);
-      } catch {
-        toast.error("Error al cargar clientes");
-      }
-    })();
+    api
+      .get("/clientes")
+      .then(({ data }) => setClientes(data || []))
+      .catch(() => toast.error("Error al cargar clientes"));
   }, []);
 
   const validateFile = (file) => {
