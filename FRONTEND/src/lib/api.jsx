@@ -1,7 +1,9 @@
 import axios from "axios";
 import { toast } from "sonner";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:4451";
+// NFR-SEG-1: por defecto la API se llama en el mismo origen HTTPS (nginx la
+// reenvía desde /api). En desarrollo con "npm run dev" se usa VITE_API_URL del .env
+const API_URL = import.meta.env.VITE_API_URL || "/api";
 
 // RF-1.2 / 3.1.2 del ERS v2.0: la sesión usa un token de acceso de 15 minutos y
 // un refresh token que lo renueva (cada refresh token sirve una sola vez).

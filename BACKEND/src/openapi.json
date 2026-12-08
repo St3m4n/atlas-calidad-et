@@ -4,7 +4,10 @@
     "title": "Atlas API (español)",
     "version": "1.0.0"
   },
-  "servers": [{ "url": "http://localhost:4451" }],
+  "servers": [
+    { "url": "/api", "description": "Docker: HTTPS a través de nginx (https://localhost:3351/api)" },
+    { "url": "/", "description": "API encendida directamente (npm start)" }
+  ],
   "paths": {
     "/autenticacion/login": {
       "post": {
