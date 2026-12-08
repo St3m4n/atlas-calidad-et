@@ -22,8 +22,9 @@ html{
 
 /* Avisos (sonner con richColors): textos más oscuros para alcanzar un contraste
    de al menos 4,5:1 sobre su fondo claro (WCAG 1.4.3; axe "color-contrast").
-   Se antepone html para ganarle a los estilos que sonner inserta al cargar. */
-html [data-sonner-toaster][data-theme="light"] {
+   Se antepone html para ganarle a los estilos que sonner inserta al cargar.
+   Desde sonner 2 el atributo del tema es data-sonner-theme (antes data-theme). */
+html [data-sonner-toaster][data-sonner-theme="light"] {
   --success-text: hsl(140, 100%, 22%);
   --error-text: hsl(360, 100%, 38%);
   --warning-text: hsl(31, 92%, 30%);

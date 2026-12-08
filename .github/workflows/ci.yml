@@ -25,12 +25,17 @@ jobs:
     name: 1a · Secretos (Gitleaks)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0          # revisa TODO el historial, no solo el último cambio
+      # Solo HTTPS (también en redirecciones) y se verifica el SHA-256 publicado
+      # para la versión 8.21.2 antes de extraer el binario
       - name: Descargar Gitleaks
         run: |
-          curl -sSL https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz | tar xz gitleaks
+          curl --proto '=https' --tlsv1.2 -sSfL -o gitleaks.tar.gz \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz
+          echo "5bc41815076e6ed6ef8fbecc9d9b75bcae31f39029ceb55da08086315316e3ba  gitleaks.tar.gz" | sha256sum -c -
+          tar xzf gitleaks.tar.gz gitleaks
       - name: Buscar contraseñas y claves expuestas
         run: ./gitleaks git . --redact -v
 
@@ -38,14 +43,15 @@ jobs:
     name: 1b · Dockerfiles (Hadolint)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
-      # v3.1.0 usa Hadolint 2.12.0, la misma versión de la Actividad 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Las actions se fijan por SHA completo (el comentario indica la versión);
+      # v3.5.0 usa Hadolint 2.15.1 (antes v3.1.0 con Hadolint 2.12.0)
       - name: Revisar Dockerfile del backend
-        uses: hadolint/hadolint-action@v3.1.0
+        uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0
         with:
           dockerfile: BACKEND/Dockerfile
       - name: Revisar Dockerfile del frontend
-        uses: hadolint/hadolint-action@v3.1.0
+        uses: hadolint/hadolint-action@06be81baf89a55ffd0e24b8f04a4185738dd3387 # v3.5.0
         with:
           dockerfile: FRONTEND/Dockerfile
 
@@ -57,7 +63,7 @@ jobs:
     needs: [secretos, dockerfiles]
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0          # SonarQube necesita el historial completo
 
@@ -72,15 +78,16 @@ jobs:
       - name: Encender la base de datos de pruebas
         run: docker compose up -d --wait atlas-postgres-et
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 20
+          node-version: 24   # LTS vigente; Node 20 quedó sin soporte el 30-04-2026
           cache: npm
           cache-dependency-path: BACKEND/package-lock.json
 
+      # --ignore-scripts: las dependencias no necesitan scripts de instalación
       - name: Instalar dependencias del backend
         working-directory: BACKEND
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Ejecutar pruebas unitarias e integración con cobertura
         working-directory: BACKEND
@@ -88,7 +95,7 @@ jobs:
 
       - name: Guardar reporte de cobertura
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cobertura-backend
           path: BACKEND/coverage/
@@ -97,7 +104,7 @@ jobs:
         run: sed -i 's#^SF:#SF:BACKEND/#' BACKEND/coverage/lcov.info
 
       - name: Análisis SonarQube Cloud y Quality Gate
-        uses: SonarSource/sonarqube-scan-action@v8
+        uses: SonarSource/sonarqube-scan-action@70bad232163b09d998ea0707ee80c0ec80798c16 # v8.5.1
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         with:
@@ -112,7 +119,7 @@ jobs:
     needs: [pruebas-codigo]
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # R-01: docker compose y la API no arrancan sin JWT_SECRET. Cada ejecución
       # usa una clave aleatoria nueva, oculta en el registro y sin escribirla en archivos
@@ -134,29 +141,31 @@ jobs:
           done
           echo "El frontend no respondió a tiempo" && exit 1
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 20
+          node-version: 24   # LTS vigente; Node 20 quedó sin soporte el 30-04-2026
 
       # --- Sistema + aceptación + accesibilidad (Playwright) ---
       # Se instalan los navegadores de los 6 perfiles de playwright.config.js
       # (computador, celular, firefox, safari-webkit, edge y tablet).
       - name: Instalar Playwright y navegadores
         working-directory: pruebas-e2e
+        # Sin npx: se usa el binario de Playwright fijado en package-lock.json, así
+        # no se descarga ningún paquete adicional ni se ejecutan scripts de instalación
         run: |
-          npm ci
-          npx playwright install --with-deps chromium firefox webkit
+          npm ci --ignore-scripts
+          ./node_modules/.bin/playwright install --with-deps chromium firefox webkit
           if [ ! -x /opt/microsoft/msedge/msedge ]; then
-            npx playwright install --with-deps msedge
+            ./node_modules/.bin/playwright install --with-deps msedge
           fi
 
       - name: Pruebas de sistema, aceptación y accesibilidad
         working-directory: pruebas-e2e
-        run: npx playwright test
+        run: ./node_modules/.bin/playwright test
 
       - name: Guardar reporte de Playwright
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: reporte-playwright
           path: pruebas-e2e/playwright-report/
@@ -172,7 +181,9 @@ jobs:
       - name: Escaneo de seguridad ZAP (web y API)
         if: always()
         run: |
-          mkdir -p zap && chmod 777 zap
+          # La imagen de ZAP escribe como el usuario "zap" (UID 1000): la carpeta se
+          # entrega a ese usuario sin dar permiso de escritura a todos (antes chmod 777)
+          sudo install -d -m 755 -o 1000 -g 1000 zap
           docker run --rm --network host -v "$PWD/zap:/zap/wrk:rw" \
             ghcr.io/zaproxy/zaproxy:stable \
             zap-baseline.py -t https://localhost:3351 -r zap-web.html -I
@@ -182,7 +193,7 @@ jobs:
 
       - name: Guardar reportes de ZAP
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: reportes-zap
           path: zap/
@@ -204,20 +215,20 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Preparar nombre del dueño en minúsculas
         run: echo "OWNER=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_ENV"
 
       - name: Iniciar sesión en GitHub Container Registry
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Construir y publicar imagen del backend
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ./BACKEND
           push: true
@@ -226,7 +237,7 @@ jobs:
             ghcr.io/${{ env.OWNER }}/atlas-backend:${{ github.sha }}
 
       - name: Construir y publicar imagen del frontend
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ./FRONTEND
           push: true

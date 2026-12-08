@@ -9,7 +9,12 @@ const { createContractSchema, updateContractSchema } = require("../validations/c
 
 const router = express.Router();
 const storage = multer.memoryStorage();
-const upload = multer({ storage, limits: { fileSize: 10 * 1024 * 1024 } }); // 10MB por archivo
+// Límites explícitos de subida (Sonar javascript:S5693, revisado): 10 MB por archivo
+// y máximo 10 archivos por solicitud, los mismos que valida el frontend e informa
+// middleware/errores.js. Sonar sugiere 8 MB, pero 10 MB es el tamaño acordado para
+// los documentos de contrato; el peor caso (100 MB en memoria) queda acotado y la
+// ruta exige sesión y pasa por el limitador de solicitudes.
+const upload = multer({ storage, limits: { fileSize: 10 * 1024 * 1024, files: 10 } }); // NOSONAR
 
 // DEF-05: crear un contrato exige sesión, y el cliente debe ser de la empresa del usuario
 router.post("/", requireAuth, upload.array("files", 10), validate(createContractSchema), async (req, res) => {
