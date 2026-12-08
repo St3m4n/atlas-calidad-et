@@ -19,16 +19,11 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import CloseIcon from "@mui/icons-material/Close";
-import ShareIcon from "@mui/icons-material/Share";
-import ContentCopyIcon from "@mui/icons-material/ContentCopy";
-import VisibilityOffIcon from "@mui/icons-material/VisibilityOff";
 import Chip from "@mui/material/Chip";
 import Dialog from "@mui/material/Dialog";
 import DialogTitle from "@mui/material/DialogTitle";
 import DialogContent from "@mui/material/DialogContent";
 import DialogActions from "@mui/material/DialogActions";
-import InputAdornment from "@mui/material/InputAdornment";
-import WarningIcon from "@mui/icons-material/Warning";
 import { api } from "../../lib/api";
 import { urlTemporalDePdf } from "../../lib/pdf";
 import { useNavigate, useParams } from "react-router-dom";
@@ -51,10 +46,6 @@ export default function ContratoForm() {
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewUrl, setPreviewUrl] = useState(null);
   const [previewFileName, setPreviewFileName] = useState("");
-  const [shareDialogOpen, setShareDialogOpen] = useState(false);
-  const [sharePassword, setSharePassword] = useState("");
-  const [shareUrl, setShareUrl] = useState("");
-  const [shareInfo, setShareInfo] = useState(null);
 
   const formik = useFormik({
     initialValues: {
@@ -108,20 +99,17 @@ export default function ContratoForm() {
     },
   });
 
+  // S9383: la promesa de carga queda manejada con catch
   useEffect(() => {
-    (async () => {
-      try {
-        const { data } = await api.get("/clientes");
-        setClientes(data || []);
-      } catch {
-        toast.error("Error al cargar clientes");
-      }
-    })();
+    api
+      .get("/clientes")
+      .then(({ data }) => setClientes(data || []))
+      .catch(() => toast.error("Error al cargar clientes"));
   }, []);
 
   useEffect(() => {
     if (!isEdit) return;
-    (async () => {
+    const cargarContrato = async () => {
       try {
         const { data } = await api.get(`/contratos/${id}`);
 
@@ -161,22 +149,12 @@ export default function ContratoForm() {
           // Si no hay archivos, no es un error crítico
           setExistingFiles([]);
         }
-
-        // Cargar información de compartir
-        try {
-          const { data: shareData } = await api.get(`/contratos/${id}/share`);
-          setShareInfo(shareData);
-          if (shareData.shareUrl) {
-            setShareUrl(shareData.shareUrl);
-          }
-        } catch {
-          // Si no hay información de compartir, no es un error crítico
-          setShareInfo(null);
-        }
       } catch {
         toast.error("Error al cargar contrato");
       }
-    })();
+    };
+    // S9383: la promesa queda manejada con catch
+    cargarContrato().catch(() => toast.error("Error al cargar contrato"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, isEdit]);
 
@@ -303,57 +281,6 @@ export default function ContratoForm() {
     }, 300);
   }, []);
 
-  const handleShare = async () => {
-    if (role !== "administrador") {
-      toast.error("No tienes permisos para compartir contratos");
-      return;
-    }
-    if (!sharePassword || sharePassword.length < 4) {
-      toast.error("La contraseña debe tener al menos 4 caracteres");
-      return;
-    }
-    try {
-      setLoading(true);
-      const { data } = await api.post(`/contratos/${id}/share`, {
-        password: sharePassword,
-      });
-      setShareUrl(data.shareUrl);
-      setShareInfo({ shareEnabled: true, shareUrl: data.shareUrl });
-      toast.success("Enlace compartido generado exitosamente");
-    } catch (error) {
-      toast.error(
-        error.response?.data?.glosa || "Error al generar enlace compartido"
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleDisableShare = async () => {
-    if (role !== "administrador") {
-      toast.error("No tienes permisos para desactivar enlaces compartidos");
-      return;
-    }
-    if (!window.confirm("¿Estás seguro de desactivar el enlace compartido?"))
-      return;
-    try {
-      setLoading(true);
-      await api.delete(`/contratos/${id}/share`);
-      setShareUrl("");
-      setShareInfo({ shareEnabled: false, shareUrl: null });
-      toast.success("Enlace compartido desactivado");
-    } catch {
-      toast.error("Error al desactivar enlace compartido");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleCopyLink = () => {
-    navigator.clipboard.writeText(shareUrl);
-    toast.success("Enlace copiado al portapapeles");
-  };
-
   const visibleExistingFiles = existingFiles.filter(
     (file) => !filesToDelete.includes(file.id)
   );
@@ -390,26 +317,6 @@ export default function ContratoForm() {
                   : "Ingresa los datos del nuevo contrato para crearlo en el sistema."}
               </Typography>
             </div>
-
-            {isEdit && role === "administrador" && (
-              <div>
-                <Button
-                  variant="outlined"
-                  startIcon={<ShareIcon />}
-                  onClick={() => setShareDialogOpen(true)}
-                  sx={{
-                    borderColor: "primary.main",
-                    "&:hover": {
-                      borderColor: "primary.dark",
-                    },
-                  }}
-                >
-                  {shareInfo?.shareEnabled
-                    ? "Gestionar Compartir"
-                    : "Compartir Contrato"}
-                </Button>
-              </div>
-            )}
           </div>
 
           <Divider sx={{ mb: 3, mt: 2 }} />
@@ -838,132 +745,6 @@ export default function ContratoForm() {
                 </Button>
               </Stack>
             </Stack>
-
-            {/* Dialog para compartir */}
-            <Dialog
-              open={shareDialogOpen}
-              onClose={() => setShareDialogOpen(false)}
-              maxWidth="sm"
-              fullWidth
-            >
-              <DialogTitle>
-                {shareInfo?.shareEnabled
-                  ? "Gestionar Enlace Compartido"
-                  : "Compartir Contrato"}
-              </DialogTitle>
-              <DialogContent>
-                <Stack spacing={3} sx={{ mt: 1 }}>
-                  {!shareInfo?.shareEnabled ? (
-                    <>
-                      <Typography variant="body2" color="text.secondary">
-                        Genera un enlace seguro con contraseña para compartir
-                        este contrato y sus documentos. Cualquier persona con el
-                        enlace y la contraseña podrá ver el contrato sin
-                        necesidad de iniciar sesión.
-                      </Typography>
-                      <TextField
-                        label="Contraseña para compartir"
-                        type="password"
-                        value={sharePassword}
-                        onChange={(e) => setSharePassword(e.target.value)}
-                        fullWidth
-                        required
-                        helperText="Mínimo 4 caracteres. Comparte esta contraseña junto con el enlace."
-                        InputProps={{
-                          endAdornment: (
-                            <InputAdornment position="end">
-                              <IconButton
-                                aria-label="toggle password visibility"
-                                edge="end"
-                              >
-                                <VisibilityOffIcon />
-                              </IconButton>
-                            </InputAdornment>
-                          ),
-                        }}
-                      />
-                    </>
-                  ) : (
-                    <>
-                      <Typography variant="body2" color="text.secondary">
-                        El contrato ya está compartido. Puedes copiar el enlace
-                        o desactivarlo.
-                      </Typography>
-                      <Box
-                        sx={{
-                          p: 2,
-                          bgcolor: "grey.100",
-                          borderRadius: 1,
-                          border: "1px solid",
-                          borderColor: "grey.300",
-                        }}
-                      >
-                        <Typography
-                          variant="caption"
-                          color="text.secondary"
-                          display="block"
-                          sx={{ mb: 1 }}
-                        >
-                          Enlace compartido:
-                        </Typography>
-                        <Stack direction="row" spacing={1} alignItems="center">
-                          <Typography
-                            variant="body2"
-                            sx={{
-                              flex: 1,
-                              wordBreak: "break-all",
-                              fontFamily: "monospace",
-                              fontSize: "0.875rem",
-                            }}
-                          >
-                            {shareUrl}
-                          </Typography>
-                          <IconButton
-                            size="small"
-                            onClick={handleCopyLink}
-                            color="primary"
-                          >
-                            <ContentCopyIcon fontSize="small" />
-                          </IconButton>
-                        </Stack>
-                      </Box>
-                      <Box className="bg-orange-100 p-5 rounded-md">
-                        <Typography variant="body2" className="text-orange-800">
-                          <WarningIcon className="text-orange-800" /> Recuerda
-                          compartir la contraseña junto con el enlace. Sin la
-                          contraseña, no se podrá acceder al contrato.
-                        </Typography>
-                      </Box>
-                    </>
-                  )}
-                </Stack>
-              </DialogContent>
-              <DialogActions>
-                <Button onClick={() => setShareDialogOpen(false)}>
-                  Cancelar
-                </Button>
-                {shareInfo?.shareEnabled ? (
-                  <Button
-                    onClick={handleDisableShare}
-                    color="error"
-                    variant="outlined"
-                    disabled={loading}
-                  >
-                    Desactivar Enlace
-                  </Button>
-                ) : (
-                  <Button
-                    onClick={handleShare}
-                    variant="contained"
-                    disabled={
-                      loading || !sharePassword || sharePassword.length < 4
-                    }
-                  >
-                    Generar Enlace
-                  </Button>
-                )}
-              </DialogActions>
-            </Dialog>
           </Stack>
         </CardContent>
       </Card>
