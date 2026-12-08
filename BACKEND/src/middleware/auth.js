@@ -98,7 +98,8 @@ function descripcionAcceso(req, authUser) {
 function auditarDenegaciones(req, res, authUser) {
   res.once("finish", () => {
     if (res.statusCode === 403) {
-      registrarAuditoria(
+      // La respuesta ya se envió; registrarAuditoria nunca rechaza (registra sus errores)
+      void registrarAuditoria(
         authUser.nombreUsuario,
         `${ALERTAS.ACCESO_DENEGADO}: ${descripcionAcceso(req, authUser)} respondió 403`
       );
