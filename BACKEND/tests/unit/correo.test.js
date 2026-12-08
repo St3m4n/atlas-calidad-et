@@ -9,7 +9,7 @@ const TOKEN = "TokenDePrueba_1234567890abcdefghijklmnopqrs";
 const DATOS = {
   para: "ana@prueba.cl",
   token: TOKEN,
-  enlace: `http://localhost:3351/invitacion/${TOKEN}`,
+  enlace: `https://localhost:3351/invitacion/${TOKEN}`,
   tituloContrato: "Arriendo oficina",
   permiso: "descargar",
   venceEn: new Date("2026-06-08T15:00:00Z"),

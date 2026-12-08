@@ -74,7 +74,7 @@ describe("Correo, vencimiento, estado y enlace", () => {
       process.env.FRONTEND_URL = "https://atlas.prueba.cl/";
       expect(enlaceInvitacion("tok")).toBe("https://atlas.prueba.cl/invitacion/tok");
       delete process.env.FRONTEND_URL;
-      expect(enlaceInvitacion("tok")).toBe("http://localhost:3351/invitacion/tok");
+      expect(enlaceInvitacion("tok")).toBe("https://localhost:3351/invitacion/tok");
     } finally {
       if (original === undefined) delete process.env.FRONTEND_URL;
       else process.env.FRONTEND_URL = original;

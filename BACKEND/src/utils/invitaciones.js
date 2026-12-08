@@ -38,7 +38,7 @@ function estadoInvitacion(invitacion, ahora = new Date()) {
 }
 
 function enlaceInvitacion(token) {
-  const base = (process.env.FRONTEND_URL || "http://localhost:3351").replace(/\/+$/, "");
+  const base = (process.env.FRONTEND_URL || "https://localhost:3351").replace(/\/+$/, "");
   return `${base}/invitacion/${token}`;
 }
 

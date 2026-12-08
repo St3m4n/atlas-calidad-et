@@ -32,6 +32,7 @@ npm run start
 - Salud: `GET /`
  - Swagger UI: `http://localhost:4000/docs`
  - OpenAPI JSON: `http://localhost:4000/openapi.json`
+- Con Docker la API no se publica directamente: se usa por HTTPS en `https://localhost:3351/api` (Swagger en `https://localhost:3351/api/docs/`)
 
 ## Autenticación
 - `POST /autenticacion/login` body `{ "nombre_usuario": "admin", "password": "admin" }`

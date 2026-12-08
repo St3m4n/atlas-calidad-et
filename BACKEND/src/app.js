@@ -6,7 +6,7 @@ const swaggerUi = require("swagger-ui-express");
 const rateLimit = require("express-rate-limit");
 
 const { pool } = require("./db");
-const { opcionesLimiteGeneral } = require("./middleware/limites");
+const { opcionesLimiteGeneral, proxiesDeConfianza } = require("./middleware/limites");
 const { manejarErrores } = require("./middleware/errores");
 
 const authRoutes = require("./routes/auth");
@@ -22,8 +22,13 @@ const metricasRoutes = require("./routes/metricas");
 
 const app = express();
 
+// Detrás de nginx (docker-compose: PROXIES_DE_CONFIANZA=1) req.ip es la IP real del
+// cliente y no la del proxy; los límites por IP de express-rate-limit dependen de ella
+app.set("trust proxy", proxiesDeConfianza());
+
 // Origen del sitio web de Atlas (lo entrega docker-compose)
-const FRONTEND_URL = process.env.FRONTEND_URL || "http://localhost:3351";
+// NFR-SEG-1: el sitio y la API comparten el origen HTTPS (la API va en /api)
+const FRONTEND_URL = process.env.FRONTEND_URL || "https://localhost:3351";
 
 // Encabezados de seguridad (hallazgos de OWASP ZAP y SonarQube S5689).
 // DEF-04: la vista previa de PDF ya no enmarca la API (el sitio pide el archivo

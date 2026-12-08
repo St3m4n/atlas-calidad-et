@@ -1,4 +1,17 @@
 services:
+  # NFR-SEG-1 (TLS obligatorio): genera al encender los certificados autofirmados
+  # de nginx y PostgreSQL en el volumen "certificados" (las claves privadas no se
+  # suben al repositorio ni quedan en las imágenes). Si ya existen, los conserva:
+  # en producción se dejan ahí certificados reales (p. ej. Let's Encrypt).
+  atlas-certificados:
+    image: alpine/openssl:3.5.4
+    entrypoint: ["/bin/sh", "/generar-certificados.sh"]
+    volumes:
+      - certificados:/certs
+      - ./certificados/generar-certificados.sh:/generar-certificados.sh:ro
+    network_mode: none
+    restart: "no"
+
   atlas-postgres-et:
     image: postgres:15-alpine
     container_name: atlas-postgres-et
@@ -7,6 +20,19 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: ${POSTGRES_DB:-atlas}
       PGDATA: /var/lib/postgresql/data/pgdata
+    # TLS en la conexión API -> PostgreSQL; pg_hba.conf rechaza conexiones TCP sin TLS
+    command:
+      - postgres
+      - -c
+      - ssl=on
+      - -c
+      - ssl_cert_file=/certs/db/server.crt
+      - -c
+      - ssl_key_file=/certs/db/server.key
+      - -c
+      - ssl_min_protocol_version=TLSv1.2
+      - -c
+      - hba_file=/etc/postgresql/pg_hba.conf
     ports:
       - "${PORT_POSTGRES:-15433}:5432"
     volumes:
@@ -15,6 +41,11 @@ services:
       - ./BACKEND/sql/migracion-bcrypt.sql:/tmp/migracion-bcrypt.sql:ro
       - ./BACKEND/sql/migraciones:/tmp/migraciones:ro
       - ./BACKEND/sql/init-db.sh:/docker-entrypoint-initdb.d/init-db.sh:ro
+      - ./BACKEND/sql/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+      - certificados:/certs:ro
+    depends_on:
+      atlas-certificados:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-atlas}"]
       interval: 5s
@@ -32,12 +63,17 @@ services:
     hostname: atlas-api
     environment:
       - PORT=4000
-      - DATABASE_URL=postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@atlas-postgres-et:5432/${POSTGRES_DB:-atlas}
+      # TLS verificado: el certificado de PostgreSQL debe estar firmado por
+      # db/server.crt y corresponder al nombre atlas-postgres-et
+      - DATABASE_URL=postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@atlas-postgres-et:5432/${POSTGRES_DB:-atlas}?sslmode=verify-full&sslrootcert=/certs/db/server.crt
       - NODE_ENV=${NODE_ENV:-production}
       # R-01: sin JWT_SECRET en el archivo .env ni docker compose ni la API arrancan
       # (antes se usaba una clave por defecto que aparece en el propio repositorio)
       - JWT_SECRET=${JWT_SECRET:?Falta JWT_SECRET en el archivo .env (ver .env.example)}
-      - FRONTEND_URL=http://localhost:${PORT_FRONTEND:-3351}
+      - FRONTEND_URL=https://localhost:${PORT_FRONTEND:-3351}
+      # La API queda detrás de un proxy (nginx): toma la IP real del cliente de
+      # X-Forwarded-For para los límites de peticiones
+      - PROXIES_DE_CONFIANZA=1
       # Límites de peticiones (BACKEND/src/middleware/limites.js); para el perfil
       # "carga" de k6 (200 personas desde un mismo equipo) se debe subir el primero
       - LIMITE_PETICIONES_POR_MINUTO=${LIMITE_PETICIONES_POR_MINUTO:-1000}
@@ -50,13 +86,16 @@ services:
       - SMTP_USER=${SMTP_USER:-}
       - SMTP_PASS=${SMTP_PASS:-}
       - SMTP_FROM=${SMTP_FROM:-}
-    ports:
-      - "${PORT_BACKEND:-4451}:4000"
+    # NFR-SEG-1: la API ya no se publica en claro al equipo anfitrión. Solo se
+    # llega a ella por HTTPS a través de nginx: https://localhost:${PORT_FRONTEND}/api/
+    expose:
+      - "4000"
     depends_on:
       atlas-postgres-et:
         condition: service_healthy
     volumes:
       - ./BACKEND/uploads:/app/uploads
+      - certificados:/certs:ro
     networks:
       - atlas-network
     restart: unless-stopped
@@ -66,19 +105,31 @@ services:
       context: ./FRONTEND
       dockerfile: Dockerfile
       args:
-        VITE_API_URL: "http://localhost:${PORT_BACKEND:-4451}"
+        # La API se llama en el mismo origen HTTPS (nginx la reenvía desde /api)
+        VITE_API_URL: "/api"
     container_name: atlas-frontend-et
     hostname: atlas-web
+    environment:
+      - PUERTO_HTTPS_PUBLICO=${PORT_FRONTEND:-3351}
+      - API_UPSTREAM=atlas-backend-et:4000
+    # HTTPS (sitio + API en /api) y HTTP, que solo redirige a HTTPS
     ports:
-      - "${PORT_FRONTEND:-3351}:80"
+      - "${PORT_FRONTEND:-3351}:8443"
+      - "${PORT_FRONTEND_HTTP:-3350}:8080"
+    volumes:
+      - certificados:/etc/nginx/certs:ro
     depends_on:
-      - atlas-backend-et
+      atlas-certificados:
+        condition: service_completed_successfully
+      atlas-backend-et:
+        condition: service_started
     networks:
       - atlas-network
     restart: unless-stopped
 
 volumes:
   postgres_data:
+  certificados:
 
 networks:
   atlas-network:

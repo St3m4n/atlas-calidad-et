@@ -69,4 +69,20 @@ function opcionesLimiteInvitacion() {
   };
 }
 
-module.exports = { opcionesLimiteGeneral, opcionesLimiteLogin, opcionesLimiteInvitacion };
+// NFR-SEG-1: con Docker la API queda detrás de nginx (proxy inverso con TLS), así
+// que todas las peticiones llegan desde la IP del contenedor de nginx. Para que los
+// límites por IP sigan contando por cliente, Express debe tomar la IP real de
+// X-Forwarded-For confiando solo en esa cantidad de proxies ("trust proxy").
+// Por defecto 0 (sin proxy): si la API se publica directamente, un cliente no puede
+// cambiar su IP enviando su propia cabecera X-Forwarded-For.
+function proxiesDeConfianza() {
+  const valor = Number.parseInt(process.env.PROXIES_DE_CONFIANZA, 10);
+  return Number.isInteger(valor) && valor >= 0 ? valor : 0;
+}
+
+module.exports = {
+  opcionesLimiteGeneral,
+  opcionesLimiteLogin,
+  opcionesLimiteInvitacion,
+  proxiesDeConfianza,
+};
