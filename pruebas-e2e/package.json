@@ -8,8 +8,8 @@
     "test:aceptacion": "playwright test tests/aceptacion",
     "test:accesibilidad": "playwright test tests/accesibilidad",
     "reporte": "playwright show-report",
-    "lighthouse:movil": "npx -y lighthouse@12.6.0 http://localhost:3351/login --output=html --output=json --output-path=./lighthouse/login-movil --chrome-flags=--headless=new",
-    "lighthouse:escritorio": "npx -y lighthouse@12.6.0 http://localhost:3351/login --preset=desktop --output=html --output=json --output-path=./lighthouse/login-escritorio --chrome-flags=--headless=new"
+    "lighthouse:movil": "npx -y lighthouse@12.6.0 https://localhost:3351/login --output=html --output=json --output-path=./lighthouse/login-movil --chrome-flags=\"--headless=new --ignore-certificate-errors\"",
+    "lighthouse:escritorio": "npx -y lighthouse@12.6.0 https://localhost:3351/login --preset=desktop --output=html --output=json --output-path=./lighthouse/login-escritorio --chrome-flags=\"--headless=new --ignore-certificate-errors\""
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.10.2",

@@ -1,7 +1,10 @@
 // Funciones de apoyo que comparten todas las pruebas
 const { expect } = require("@playwright/test");
 
-const API_URL = process.env.API_URL || "http://localhost:4451";
+// NFR-SEG-1: la API ya no se publica en claro; se llega a ella por HTTPS a través
+// de nginx, en la ruta /api del mismo sitio
+const BASE_URL = process.env.BASE_URL || "https://localhost:3351";
+const API_URL = process.env.API_URL || `${BASE_URL}/api`;
 
 async function iniciarSesion(page, usuario, clave) {
   await page.goto("/login");
