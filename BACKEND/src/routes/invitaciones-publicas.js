@@ -81,8 +81,8 @@ async function invitacionVerificada(req, res) {
 // El nombre del archivo va limpio en el encabezado (sin comillas ni saltos de
 // línea) y, con caracteres especiales, también codificado en filename*
 function encabezadoArchivo(tipo, nombre) {
-  const limpio = String(nombre).replaceAll(/["\\\r\n]/g, "_");
-  const ascii = limpio.replaceAll(/[^\x20-\x7e]/g, "_");
+  const limpio = [...String(nombre)].map((c) => (c < " " || c === '"' || c === "\\" ? "_" : c)).join("");
+  const ascii = limpio.replaceAll(/[^ -~]/g, "_");
   return `${tipo}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(limpio)}`;
 }
 

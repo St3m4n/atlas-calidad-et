@@ -302,6 +302,19 @@ describe("Acceso de la persona invitada (sin cuenta)", () => {
     expect(res.headers["content-disposition"]).toContain(documentos[1].nombre_archivo);
   });
 
+  test("Un nombre de archivo con comillas o tildes no rompe el encabezado de descarga", async () => {
+    const { rows } = await pool.query(
+      "INSERT INTO documentos_contrato (contract_id, document, nombre_archivo) VALUES ($1, $2, $3) RETURNING id",
+      [contratoId, PDF_A, 'informe "año"\\final\t.pdf']
+    );
+    const res = await documento(tokenDescargar, rows[0].id, "descargar");
+    await pool.query("DELETE FROM documentos_contrato WHERE id = $1", [rows[0].id]);
+    expect(res.status).toBe(200);
+    expect(res.headers["content-disposition"]).toBe(
+      `attachment; filename="informe _a_o__final_.pdf"; filename*=UTF-8''${encodeURIComponent("informe _año__final_.pdf")}`
+    );
+  });
+
   test("Un documento de otro contrato (o con número no válido) responde 404", async () => {
     const { rows } = await pool.query("SELECT id FROM documentos_contrato WHERE contract_id = $1", [otroContrato]);
     expect((await documento(tokenDescargar, rows[0].id, "ver")).status).toBe(404);
